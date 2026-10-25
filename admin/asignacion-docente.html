@@ -33,20 +33,22 @@
     </header>
 
     <!-- CONTENIDO PRINCIPAL -->
-    <main class="max-w-5xl mx-auto p-6 w-full flex-1 space-y-6">
+    <main class="max-w-6xl mx-auto p-6 w-full flex-1 space-y-6">
         
         <div class="flex justify-between items-center">
-            <h2 class="text-2xl font-extrabold text-slate-800">Carga Académica y Asignación de Cursos</h2>
+            <h2 id="tituloPrincipal" class="text-2xl font-extrabold text-slate-800">Carga Académica y Asignación de Cursos</h2>
             <span id="userInfo" class="text-xs font-semibold bg-white px-3 py-1.5 rounded-lg border shadow-sm">Cargando usuario...</span>
         </div>
 
         <!-- TARJETA CONTENEDORA -->
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
             
-            <!-- Formulario de Asignación -->
+            <!-- Formulario de Asignación / Edición -->
             <div class="space-y-4 bg-slate-50 p-4 rounded-xl border">
-                <h3 class="font-bold text-indigo-900 text-sm uppercase">Vincular Docente + Grado + Asignatura</h3>
+                <h3 id="tituloForm" class="font-bold text-indigo-900 text-sm uppercase">Vincular Docente + Grado + Asignatura</h3>
                 
+                <input type="hidden" id="editId">
+
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Docente</label>
@@ -68,14 +70,49 @@
                     </div>
                 </div>
 
-                <button onclick="guardarAsignacionDocente()" class="w-full bg-indigo-900 hover:bg-indigo-800 text-white text-xs py-3 rounded-lg font-bold transition shadow">
-                    + Registrar Asignación Académica
-                </button>
+                <div class="flex gap-2">
+                    <button onclick="guardarAsignacionDocente()" id="btnGuardar" class="flex-1 bg-indigo-900 hover:bg-indigo-800 text-white text-xs py-3 rounded-lg font-bold transition shadow">
+                        + Registrar Asignación Académica
+                    </button>
+                    <button onclick="limpiarFormulario()" id="btnCancelar" class="hidden bg-slate-400 hover:bg-slate-500 text-white text-xs px-4 py-3 rounded-lg font-bold transition shadow">
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+
+            <!-- SECCIÓN DE BÚSQUEDA Y FILTROS -->
+            <div class="bg-slate-100 p-4 rounded-xl border space-y-3">
+                <p class="text-xs font-bold text-slate-600 uppercase">Filtrar y Buscar Carga Académica:</p>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div>
+                        <select id="filtroDocente" onchange="aplicarFiltros()" class="w-full border border-slate-300 p-2 text-xs rounded-lg outline-none bg-white">
+                            <option value="">Todos los Docentes</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select id="filtroGrado" onchange="aplicarFiltros()" class="w-full border border-slate-300 p-2 text-xs rounded-lg outline-none bg-white">
+                            <option value="">Todos los Grados</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select id="filtroAsignatura" onchange="aplicarFiltros()" class="w-full border border-slate-300 p-2 text-xs rounded-lg outline-none bg-white">
+                            <option value="">Todas las Asignaturas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button onclick="limpiarFiltros()" class="w-full bg-slate-600 hover:bg-slate-700 text-white text-xs py-2 rounded-lg font-bold transition shadow">
+                            🔄 Limpiar Filtros
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <!-- Tabla de Carga Académica Actual -->
             <div class="space-y-2">
-                <p class="text-xs font-bold text-slate-500 uppercase">Listado de Carga Académica Asignada:</p>
+                <div class="flex justify-between items-center">
+                    <p class="text-xs font-bold text-slate-500 uppercase">Listado de Carga Académica Asignada:</p>
+                    <span id="contadorRegistros" class="text-xs text-slate-400">Mostrando registros</span>
+                </div>
                 <div class="overflow-x-auto border rounded-xl">
                     <table class="w-full text-sm text-left">
                         <thead class="bg-slate-100 border-b text-xs uppercase text-slate-600">
@@ -83,7 +120,7 @@
                                 <th class="p-3">Docente</th>
                                 <th class="p-3">Grado</th>
                                 <th class="p-3">Asignatura / Curso</th>
-                                <th class="p-3 text-center w-24">Acciones</th>
+                                <th class="p-3 text-center w-36">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tablaCargaAcademica">
@@ -100,6 +137,8 @@
     <script src="../js/supabase-client.js"></script>
     <script src="../js/auth-guard.js"></script>
     <script>
+        let listaGlobalAsignaciones = [];
+
         document.addEventListener("DOMContentLoaded", async () => {
             const perfil = await verificarAccesoPorRol(['admin', 'director']);
             if (perfil) {
@@ -115,36 +154,41 @@
         }
 
         async function cargarSelectsDocentesYCatalogos() {
-            // 1. Cargar Docentes (usuarios con rol 'docente')
-            const { data: docentes, error: errDoc } = await supabaseClient
+            // 1. Cargar Docentes
+            const { data: docentes } = await supabaseClient
                 .from('perfiles_usuarios')
-                .select('id, nombre_completo, rol')
-                .eq('rol', 'docente');
+                .select('id, nombre_completo')
+                .eq('rol', 'docente')
+                .order('nombre_completo');
 
-            const selDocente = document.getElementById('selectDocente');
-            if (errDoc) { console.error(errDoc); selDocente.innerHTML = '<option value="">Error al cargar docentes</option>'; }
-            else {
-                selDocente.innerHTML = docentes && docentes.length > 0
-                    ? '<option value="">Seleccione Docente</option>' + docentes.map(d => `<option value="${d.id}">${d.nombre_completo || 'Docente sin nombre'}</option>`).join('')
-                    : '<option value="">No hay docentes registrados</option>';
-            }
+            const optionsDocentes = docentes && docentes.length > 0
+                ? docentes.map(d => `<option value="${d.id}">${d.nombre_completo}</option>`).join('')
+                : '<option value="">No hay docentes</option>';
+
+            document.getElementById('selectDocente').innerHTML = '<option value="">Seleccione Docente</option>' + optionsDocentes;
+            document.getElementById('filtroDocente').innerHTML = '<option value="">Todos los Docentes</option>' + optionsDocentes;
 
             // 2. Cargar Grados
             const { data: grados } = await supabaseClient.from('grados').select('id, nombre_grado').order('nombre_grado');
-            const selGrado = document.getElementById('selectGrado');
-            selGrado.innerHTML = grados && grados.length > 0
-                ? '<option value="">Seleccione Grado</option>' + grados.map(g => `<option value="${g.id}">${g.nombre_grado}</option>`).join('')
+            const optionsGrados = grados && grados.length > 0
+                ? grados.map(g => `<option value="${g.id}">${g.nombre_grado}</option>`).join('')
                 : '<option value="">No hay grados</option>';
+
+            document.getElementById('selectGrado').innerHTML = '<option value="">Seleccione Grado</option>' + optionsGrados;
+            document.getElementById('filtroGrado').innerHTML = '<option value="">Todos los Grados</option>' + optionsGrados;
 
             // 3. Cargar Asignaturas
             const { data: asignaturas } = await supabaseClient.from('asignaturas').select('id, nombre_asignatura').order('nombre_asignatura');
-            const selAsig = document.getElementById('selectAsignatura');
-            selAsig.innerHTML = asignaturas && asignaturas.length > 0
-                ? '<option value="">Seleccione Asignatura</option>' + asignaturas.map(a => `<option value="${a.id}">${a.nombre_asignatura}</option>`).join('')
+            const optionsAsig = asignaturas && asignaturas.length > 0
+                ? asignaturas.map(a => `<option value="${a.id}">${a.nombre_asignatura}</option>`).join('')
                 : '<option value="">No hay asignaturas</option>';
+
+            document.getElementById('selectAsignatura').innerHTML = '<option value="">Seleccione Asignatura</option>' + optionsAsig;
+            document.getElementById('filtroAsignatura').innerHTML = '<option value="">Todas las Asignaturas</option>' + optionsAsig;
         }
 
         async function guardarAsignacionDocente() {
+            const id = document.getElementById('editId').value;
             const usuario_id = document.getElementById('selectDocente').value;
             const grado_id = document.getElementById('selectGrado').value;
             const asignatura_id = document.getElementById('selectAsignatura').value;
@@ -153,19 +197,40 @@
                 return alert("Por favor seleccione el docente, el grado y la asignatura.");
             }
 
-            const { error } = await supabaseClient.from('asignacion_docente').insert([{
-                usuario_id, grado_id, asignatura_id
-            }]);
+            if (!id) {
+                // Registrar nuevo
+                const { error } = await supabaseClient.from('asignacion_docente').insert([{
+                    usuario_id, grado_id, asignatura_id
+                }]);
 
-            if (error) {
-                if(error.code === '23505') {
-                    alert("⚠️ Esta asignación ya existe en el sistema para este docente.");
+                if (error) {
+                    if(error.code === '23505') {
+                        alert("⚠️ Esta asignación ya existe en el sistema para este docente.");
+                    } else {
+                        alert("Error: " + error.message);
+                    }
                 } else {
-                    alert("Error: " + error.message);
+                    alert("✅ Asignación académica guardada con éxito.");
+                    limpiarFormulario();
+                    cargarTablaCargaAcademica();
                 }
             } else {
-                alert("✅ Asignación académica guardada con éxito.");
-                cargarTablaCargaAcademica();
+                // Actualizar existente
+                const { error } = await supabaseClient.from('asignacion_docente')
+                    .update({ usuario_id, grado_id, asignatura_id })
+                    .eq('id', id);
+
+                if (error) {
+                    if(error.code === '23505') {
+                        alert("⚠️ Ya existe una asignación idéntica registrada.");
+                    } else {
+                        alert("Error al actualizar: " + error.message);
+                    }
+                } else {
+                    alert("✅ Asignación actualizada correctamente.");
+                    limpiarFormulario();
+                    cargarTablaCargaAcademica();
+                }
             }
         }
 
@@ -177,7 +242,9 @@
                 .select(`
                     id,
                     usuario_id,
-                    perfiles_usuarios(nombre_completo),
+                    grado_id,
+                    asignatura_id,
+                    perfiles_usuarios!asignacion_docente_usuario_id_fkey(nombre_completo),
                     grados(nombre_grado),
                     asignaturas(nombre_asignatura)
                 `);
@@ -188,13 +255,21 @@
                 return;
             }
 
-            if (!data || data.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400">No hay asignaciones académicas registradas.</td></tr>`;
+            listaGlobalAsignaciones = data || [];
+            renderizarTabla(listaGlobalAsignaciones);
+        }
+
+        function renderizarTabla(datos) {
+            const tbody = document.getElementById('tablaCargaAcademica');
+            document.getElementById('contadorRegistros').innerText = `Mostrando ${datos.length} registro(s)`;
+
+            if (!datos || datos.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400">No se encontraron asignaciones académicas.</td></tr>`;
                 return;
             }
 
             tbody.innerHTML = '';
-            data.forEach(item => {
+            datos.forEach(item => {
                 const nombreDocente = item.perfiles_usuarios ? item.perfiles_usuarios.nombre_completo : 'Docente no encontrado';
                 const nombreGrado = item.grados ? item.grados.nombre_grado : 'Grado no encontrado';
                 const nombreAsig = item.asignaturas ? item.asignaturas.nombre_asignatura : 'Asignatura no encontrada';
@@ -204,12 +279,59 @@
                         <td class="p-3 font-semibold text-slate-800">${nombreDocente}</td>
                         <td class="p-3 text-slate-700">${nombreGrado}</td>
                         <td class="p-3 text-slate-700">${nombreAsig}</td>
-                        <td class="p-3 text-center">
-                            <button onclick="eliminarAsignacion('${item.id}')" class="bg-red-600 hover:bg-red-700 text-white text-xs px-2.5 py-1.5 rounded font-bold transition">🗑️ Eliminar</button>
+                        <td class="p-3 text-center space-x-1">
+                            <button onclick="prepararEdicion('${item.id}', '${item.usuario_id}', '${item.grado_id}', '${item.asignatura_id}')" class="bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 py-1.5 rounded font-bold transition">✏️ Editar</button>
+                            <button onclick="eliminarAsignacion('${item.id}')" class="bg-red-600 hover:bg-red-700 text-white text-xs px-2.5 py-1.5 rounded font-bold transition">🗑️</button>
                         </td>
                     </tr>
                 `;
             });
+        }
+
+        function aplicarFiltros() {
+            const docFiltro = document.getElementById('filtroDocente').value;
+            const gradoFiltro = document.getElementById('filtroGrado').value;
+            const asigFiltro = document.getElementById('filtroAsignatura').value;
+
+            let filtrados = listaGlobalAsignaciones.filter(item => {
+                let coincideDoc = docFiltro === "" || item.usuario_id === docFiltro;
+                let coincideGrado = gradoFiltro === "" || item.grado_id === gradoFiltro;
+                let coincideAsig = asigFiltro === "" || item.asignatura_id === asigFiltro;
+                return coincideDoc && coincideGrado && coincideAsig;
+            });
+
+            renderizarTabla(filtrados);
+        }
+
+        function limpiarFiltros() {
+            document.getElementById('filtroDocente').value = "";
+            document.getElementById('filtroGrado').value = "";
+            document.getElementById('filtroAsignatura').value = "";
+            renderizarTabla(listaGlobalAsignaciones);
+        }
+
+        function prepararEdicion(id, usuarioId, gradoId, asignaturaId) {
+            document.getElementById('editId').value = id;
+            document.getElementById('selectDocente').value = usuarioId;
+            document.getElementById('selectGrado').value = gradoId;
+            document.getElementById('selectAsignatura').value = asignaturaId;
+
+            document.getElementById('tituloForm').innerText = "Editar Asignación Académica";
+            document.getElementById('btnGuardar').innerText = "💾 Guardar Cambios";
+            document.getElementById('btnCancelar').classList.remove('hidden');
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function limpiarFormulario() {
+            document.getElementById('editId').value = '';
+            document.getElementById('selectDocente').value = '';
+            document.getElementById('selectGrado').value = '';
+            document.getElementById('selectAsignatura').value = '';
+
+            document.getElementById('tituloForm').innerText = "Vincular Docente + Grado + Asignatura";
+            document.getElementById('btnGuardar').innerText = "+ Registrar Asignación Académica";
+            document.getElementById('btnCancelar').classList.add('hidden');
         }
 
         async function eliminarAsignacion(id) {
@@ -217,7 +339,10 @@
 
             const { error } = await supabaseClient.from('asignacion_docente').delete().eq('id', id);
             if(error) alert("Error al eliminar: " + error.message);
-            else cargarTablaCargaAcademica();
+            else {
+                alert("✅ Asignación eliminada con éxito.");
+                cargarTablaCargaAcademica();
+            }
         }
     </script>
 </body>
