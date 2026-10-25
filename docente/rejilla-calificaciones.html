@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rejilla de Calificaciones - Beth Shalom / Maya Tikal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Cliente Oficial Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Librerías para Exportar a Excel y PDF -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        .cell-input {
+            width: 100%;
+            text-align: center;
+            background: transparent;
+            outline: none;
+            font-size: 0.85rem;
+        }
+        .cell-input:focus {
+            background-color: #f0f9ff;
+            font-weight: bold;
+        }
+        @media print {
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- BARRA NAVEGACIÓN -->
+    <header class="bg-indigo-900 text-white p-4 shadow-md no-print">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <img src="../assets/BS_Logo_3D.png" alt="Logo" class="w-10 h-10 object-contain">
+                <div>
+                    <h1 class="text-base font-bold">Liceo Cristiano "Beth Shalom" / Maya Tikal</h1>
+                    <p class="text-xs text-indigo-200">Rejilla de Calificaciones y Control de Actividades</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 text-sm">
+                <a href="dashboard.html" class="bg-indigo-800 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded shadow font-bold">🏠 Dashboard</a>
+                <button onclick="cerrarSesion()" class="bg-red-600 hover:bg-red-700 text-white text-xs px-3 py-1.5 rounded shadow font-bold">🔒 Cerrar Sesión</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-[98%] mx-auto p-4 w-full flex-1 space-y-4">
+        
+        <!-- SELECCIÓN DE ASIGNACIÓN Y BLOQUE -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 grid grid-cols-1 md:grid-cols-4 gap-4 no-print">
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Carga Académica Asignada</label>
+                <select id="selectCarga" onchange="cargarCuadroDeNotas()" class="w-full border border-slate-300 p-2 text-xs rounded-lg bg-white outline-none">
+                    <option value="">Cargando asignaciones...</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Bloque Escolar</label>
+                <select id="selectBloque" onchange="cargarCuadroDeNotas()" class="w-full border border-slate-300 p-2 text-xs rounded-lg bg-white outline-none font-bold text-indigo-900">
+                    <option value="1">BLOQUE 1</option>
+                    <option value="2">BLOQUE 2</option>
+                    <option value="3">BLOQUE 3</option>
+                    <option value="4">BLOQUE 4</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Cantidad de Actividades AI/AM</label>
+                <div class="flex gap-1">
+                    <input type="number" id="numActividades" min="1" max="15" value="7" class="w-20 border border-slate-300 p-2 text-xs rounded-lg text-center font-bold">
+                    <button onclick="ajustarCantidadActividades()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs px-3 py-2 rounded-lg font-bold">Aplicar</button>
+                </div>
+            </div>
+            <div class="flex items-end gap-2">
+                <button onclick="guardarTodo()" id="btnGuardar" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-2.5 rounded-lg font-bold shadow transition">💾 Guardar Cambios</button>
+                <button onclick="exportarPDF()" class="bg-red-600 hover:bg-red-700 text-white text-xs px-3 py-2.5 rounded-lg font-bold shadow">📄 PDF</button>
+                <button onclick="exportarExcel()" class="bg-green-700 hover:bg-green-800 text-white text-xs px-3 py-2.5 rounded-lg font-bold shadow">📊 Excel</button>
+            </div>
+        </div>
+
+        <!-- HOJA IMPRESA OFICIO -->
+        <div id="hojaImpresion" class="bg-white p-6 rounded-2xl shadow-md border border-slate-300 max-w-full overflow-x-auto text-slate-900">
+            
+            <div class="text-center space-y-1 mb-4 border-b pb-3">
+                <h2 class="text-lg font-extrabold text-indigo-950 uppercase tracking-wide">Liceo Cristiano "Beth Shalom" Amatitlán / Maya Tikal</h2>
+                <p class="text-xs font-bold text-slate-600">JORNADA MATUTINA — CICLO ESCOLAR 2026</p>
+                <p class="text-[11px] italic text-indigo-800 font-semibold">"Educando en el amor del Señor"</p>
+                <h3 class="text-xs font-extrabold bg-slate-100 py-1 px-4 rounded-full inline-block uppercase text-slate-800 border mt-1">
+                    REGISTRO Y CONTROL DE ESTRATEGIAS DE APRENDIZAJE DE EVALUACIÓN — BLOQUE <span id="labelBloque">1</span>
+                </h3>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-xs mb-3 font-bold bg-slate-50 p-2.5 rounded-lg border">
+                <div><span class="text-slate-500 uppercase">ASIGNATURA:</span> <span id="lblAsignatura" class="text-indigo-900 font-extrabold">-</span></div>
+                <div><span class="text-slate-500 uppercase">GRADO Y SECCIÓN:</span> <span id="lblGrado" class="text-indigo-900 font-extrabold">-</span></div>
+                <div><span class="text-slate-500 uppercase">DOCENTE:</span> <span id="lblDocente" class="text-indigo-900 font-extrabold">-</span></div>
+            </div>
+
+            <div class="overflow-x-auto mb-6">
+                <table class="w-full text-[11px] border-collapse border border-slate-400 text-center" id="tablaRejilla">
+                    <thead class="bg-slate-200 font-bold uppercase text-slate-800">
+                        <tr id="headerFila1">
+                            <th class="border border-slate-400 p-1 w-8" rowspan="2">CLAVE</th>
+                            <th class="border border-slate-400 p-1 text-left w-64" rowspan="2">NOMBRE DEL ESTUDIANTE</th>
+                            <th id="headerActividades" class="border border-slate-400 p-1" colspan="14">ACTIVIDADES DE APRENDIZAJE</th>
+                            <th class="border border-slate-400 p-1 w-12 bg-amber-100" rowspan="2">ZONA</th>
+                            <th class="border border-slate-400 p-1 w-14 bg-blue-100" rowspan="2">EVAL.</th>
+                            <th class="border border-slate-400 p-1 w-14 bg-emerald-200" rowspan="2">NOTA FINAL</th>
+                        </tr>
+                        <tr id="headerFila2" class="bg-slate-100"></tr>
+                    </thead>
+                    <tbody id="bodyEstudiantes">
+                        <tr><td colspan="20" class="p-4 text-center text-slate-400">Seleccione una carga académica para desplegar el cuadro.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="border rounded-xl p-3 bg-slate-50 space-y-2">
+                <h4 class="text-xs font-extrabold text-indigo-900 uppercase">DETALLE GENERAL DE LAS ACTIVIDADES DEL BLOQUE</h4>
+                <table class="w-full text-[11px] border-collapse border border-slate-300">
+                    <thead class="bg-slate-200 font-bold text-slate-700 uppercase">
+                        <tr>
+                            <th class="border border-slate-300 p-1 w-8">No.</th>
+                            <th class="border border-slate-300 p-1 w-36">Tipo Actividad</th>
+                            <th class="border border-slate-300 p-1 text-left">Descripción de la Actividad de Aprendizaje</th>
+                            <th class="border border-slate-300 p-1 w-28">Fecha Entrega</th>
+                            <th class="border border-slate-300 p-1 w-20">Punteo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bodyDetalleActividades"></tbody>
+                </table>
+            </div>
+
+            <div class="grid grid-cols-3 gap-6 text-center text-[10px] font-bold text-slate-600 mt-12 pt-6">
+                <div><div class="border-t border-slate-400 pt-1">Docente de Grado</div></div>
+                <div><div class="border-t border-slate-400 pt-1">Coordinador de Jornada</div></div>
+                <div><div class="border-t border-slate-400 pt-1">Vo.Bo. Director(a)</div></div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- SCRIPTS -->
+    <script src="../js/supabase-client.js"></script>
+    <script>
+        let cantidadActividades = 7;
+        let listaEstudiantes = [];
+        let datosCargaActual = null;
+        let datosActividades = [];
+        let datosCalificacionesMap = {};
+        let perfilDocente = null;
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            const { data: { session }, error: errSession } = await supabaseClient.auth.getSession();
+            if (errSession || !session) {
+                window.location.href = '../index.html';
+                return;
+            }
+
+            const { data: perfil } = await supabaseClient
+                .from('perfiles_usuarios')
+                .select('*')
+                .eq('id', session.user.id)
+                .single();
+
+            perfilDocente = perfil;
+
+            if (perfil) {
+                await cargarCargasAcademicasDocente(perfil);
+            }
+        });
+
+        async function cerrarSesion() {
+            await supabaseClient.auth.signOut();
+            window.location.href = '../index.html';
+        }
+
+        async function cargarCargasAcademicasDocente(perfil) {
+            const select = document.getElementById('selectCarga');
+
+            let query = supabaseClient.from('asignacion_docente').select(`
+                id,
+                usuario_id,
+                grado_id,
+                asignatura_id,
+                grados(id, nombre_grado),
+                asignaturas(id, nombre_asignatura)
+            `);
+
+            if (perfil.rol === 'docente') {
+                query = query.eq('usuario_id', perfil.id);
+            }
+
+            const { data, error } = await query;
+
+            if (error || !data || data.length === 0) {
+                select.innerHTML = '<option value="">No hay asignaciones encontradas</option>';
+                return;
+            }
+
+            select.innerHTML = '<option value="">Seleccione una Asignación</option>';
+            
+            data.forEach(item => {
+                const gradoId = item.grado_id || item.grados?.id;
+                const asigId = item.asignatura_id || item.asignaturas?.id;
+                const gradoNombre = item.grados?.nombre_grado || 'Grado';
+                const asignaturaNombre = item.asignaturas?.nombre_asignatura || 'Asignatura';
+                const docenteNombre = perfil.nombre_completo || 'Docente';
+
+                select.innerHTML += `
+                    <option value="${item.id}" 
+                        data-grado="${gradoId}" 
+                        data-asig="${asigId}" 
+                        data-docente="${docenteNombre}" 
+                        data-gradotxt="${gradoNombre}" 
+                        data-asigtxt="${asignaturaNombre}">
+                        ${gradoNombre} - ${asignaturaNombre}
+                    </option>
+                `;
+            });
+
+            if (data.length > 0) {
+                select.selectedIndex = 1;
+                await cargarCuadroDeNotas();
+            }
+        }
+
+        async function cargarCuadroDeNotas() {
+            const select = document.getElementById('selectCarga');
+            const selectedOption = select.options[select.selectedIndex];
+            const bloque = document.getElementById('selectBloque').value;
+
+            if (!selectedOption || !selectedOption.value) return;
+
+            datosCargaActual = {
+                gradoId: selectedOption.getAttribute('data-grado'),
+                asignaturaId: selectedOption.getAttribute('data-asig'),
+                docente: selectedOption.getAttribute('data-docente'),
+                gradoNombre: selectedOption.getAttribute('data-gradotxt'),
+                asignaturaNombre: selectedOption.getAttribute('data-asigtxt'),
+                bloque: parseInt(bloque)
+            };
+
+            document.getElementById('lblAsignatura').innerText = datosCargaActual.asignaturaNombre;
+            document.getElementById('lblGrado').innerText = datosCargaActual.gradoNombre;
+            document.getElementById('lblDocente').innerText = datosCargaActual.docente;
+            document.getElementById('labelBloque').innerText = datosCargaActual.bloque;
+
+            // 1. CARGAR ESTUDIANTES USANDO LAS COLUMNAS CORRECTAS: nombres, apellidos, clave
+            const { data: ests, error: errEst } = await supabaseClient
+                .from('estudiantes')
+                .select('id, nombres, apellidos, clave, grado_id')
+                .eq('grado_id', datosCargaActual.gradoId);
+
+            if (errEst) {
+                console.error("Error al consultar estudiantes:", errEst.message);
+            }
+
+            listaEstudiantes = ests || [];
+
+            // Ordenar localmente por clave o apellidos
+            listaEstudiantes.sort((a, b) => (a.clave || 0) - (b.clave || 0));
+
+            // 2. Cargar Detalle de Actividades
+            const { data: acts } = await supabaseClient
+                .from('actividades_bloque')
+                .select('*')
+                .eq('grado_id', datosCargaActual.gradoId)
+                .eq('asignatura_id', datosCargaActual.asignaturaId)
+                .eq('bloque', datosCargaActual.bloque)
+                .order('numero_actividad');
+
+            datosActividades = acts || [];
+            if (datosActividades.length > 0) {
+                cantidadActividades = Math.max(datosActividades.length, 7);
+                document.getElementById('numActividades').value = cantidadActividades;
+            }
+
+            // 3. Cargar Calificaciones
+            const { data: califs } = await supabaseClient
+                .from('calificaciones_estudiantes')
+                .select('*')
+                .eq('grado_id', datosCargaActual.gradoId)
+                .eq('asignatura_id', datosCargaActual.asignaturaId)
+                .eq('bloque', datosCargaActual.bloque);
+
+            datosCalificacionesMap = {};
+            if (califs) {
+                califs.forEach(c => { datosCalificacionesMap[c.estudiante_id] = c; });
+            }
+
+            dibujarRejilla();
+        }
+
+        function ajustarCantidadActividades() {
+            const val = parseInt(document.getElementById('numActividades').value);
+            if (val >= 1 && val <= 15) {
+                cantidadActividades = val;
+                dibujarRejilla();
+            }
+        }
+
+        function dibujarRejilla() {
+            const headerColspan = document.getElementById('headerActividades');
+            headerColspan.colSpan = cantidadActividades * 2;
+
+            const f2 = document.getElementById('headerFila2');
+            f2.innerHTML = '';
+            for (let i = 1; i <= cantidadActividades; i++) {
+                f2.innerHTML += `<th class="border border-slate-400 p-1 w-7 bg-purple-50">${i}<br>AI</th>`;
+                f2.innerHTML += `<th class="border border-slate-400 p-1 w-7 bg-amber-50">${i}<br>AM</th>`;
+            }
+
+            const tbody = document.getElementById('bodyEstudiantes');
+            if (listaEstudiantes.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${(cantidadActividades * 2) + 5}" class="p-4 text-center text-red-500 font-bold">No hay estudiantes registrados en este grado.</td></tr>`;
+            } else {
+                tbody.innerHTML = '';
+                listaEstudiantes.forEach((est, idx) => {
+                    const calif = datosCalificacionesMap[est.id] || { punteos_ai: {}, punteos_am: {}, punteo_evaluacion: 0 };
+                    let celdasNotas = '';
+
+                    for (let i = 1; i <= cantidadActividades; i++) {
+                        const valAI = calif.punteos_ai[i] !== undefined ? calif.punteos_ai[i] : '';
+                        const valAM = calif.punteos_am[i] !== undefined ? calif.punteos_am[i] : '';
+
+                        celdasNotas += `
+                            <td class="border border-slate-300 p-0.5 bg-purple-50/20">
+                                <input type="number" class="cell-input ai-input" data-est="${est.id}" data-act="${i}" value="${valAI}" oninput="calcularNotas('${est.id}')" min="0" max="100">
+                            </td>
+                            <td class="border border-slate-300 p-0.5 bg-amber-50/20">
+                                <input type="number" class="cell-input am-input" data-est="${est.id}" data-act="${i}" value="${valAM}" oninput="calcularNotas('${est.id}')" min="0" max="100">
+                            </td>
+                        `;
+                    }
+
+                    // Se combinan apellidos y nombres correctamente según las columnas de la BD
+                    const nombreCompletoEstudiante = `${est.apellidos || ''} ${est.nombres || ''}`.trim();
+                    const claveEst = est.clave || (idx + 1);
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50" id="row-est-${est.id}">
+                            <td class="border border-slate-300 p-1 font-bold text-slate-600">${claveEst}</td>
+                            <td class="border border-slate-300 p-1 text-left font-semibold text-slate-800 text-[10.5px]">${nombreCompletoEstudiante}</td>
+                            ${celdasNotas}
+                            <td class="border border-slate-300 p-1 font-bold bg-amber-50 text-slate-900" id="zona-${est.id}">0</td>
+                            <td class="border border-slate-300 p-0.5 bg-blue-50">
+                                <input type="number" class="cell-input eval-input font-bold" data-est="${est.id}" value="${calif.punteo_evaluacion || ''}" oninput="calcularNotas('${est.id}')" min="0" max="100">
+                            </td>
+                            <td class="border border-slate-300 p-1 font-extrabold text-xs bg-emerald-100 text-emerald-950" id="final-${est.id}">0</td>
+                        </tr>
+                    `;
+
+                    setTimeout(() => calcularNotas(est.id), 50);
+                });
+            }
+
+            const bodyAct = document.getElementById('bodyDetalleActividades');
+            bodyAct.innerHTML = '';
+
+            for (let i = 1; i <= cantidadActividades; i++) {
+                const actObj = datosActividades.find(a => a.numero_actividad === i) || {};
+
+                bodyAct.innerHTML += `
+                    <tr class="border-b bg-purple-50/10">
+                        <td class="border border-slate-300 p-1 font-bold text-center" rowspan="2">${i}</td>
+                        <td class="border border-slate-300 p-1 font-semibold text-purple-900 bg-purple-100/50">Actividad Inicial</td>
+                        <td class="border border-slate-300 p-0.5">
+                            <input type="text" id="desc-ai-${i}" value="${actObj.descripcion_ai || ''}" placeholder="Escriba descripción..." class="w-full text-xs p-1 bg-transparent outline-none">
+                        </td>
+                        <td class="border border-slate-300 p-0.5">
+                            <input type="date" id="fecha-ai-${i}" value="${actObj.fecha_ai || ''}" class="w-full text-[10px] p-0.5 bg-transparent outline-none text-center">
+                        </td>
+                        <td class="border border-slate-300 p-0.5">
+                            <input type="number" id="punteo-ai-${i}" value="${actObj.punteo_ai || ''}" placeholder="0" class="w-full text-xs p-1 bg-transparent outline-none text-center font-bold text-indigo-900">
+                        </td>
+                    </tr>
+                    <tr class="border-b bg-amber-50/10">
+                        <td class="border border-slate-300 p-1 font-semibold text-amber-900 bg-amber-100/50">Actividad Mejoramiento</td>
+                        <td class="border border-slate-300 p-0.5">
+                            <input type="text" id="desc-am-${i}" value="${actObj.descripcion_am || ''}" placeholder="Escriba descripción..." class="w-full text-xs p-1 bg-transparent outline-none">
+                        </td>
+                        <td class="border border-slate-300 p-0.5">
+                            <input type="date" id="fecha-am-${i}" value="${actObj.fecha_am || ''}" class="w-full text-[10px] p-0.5 bg-transparent outline-none text-center">
+                        </td>
+                        <td class="border border-slate-300 p-0.5">
+                            <input type="number" id="punteo-am-${i}" value="${actObj.punteo_am || ''}" placeholder="0" class="w-full text-xs p-1 bg-transparent outline-none text-center font-bold text-amber-900">
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        function calcularNotas(estId) {
+            const row = document.getElementById(`row-est-${estId}`);
+            if (!row) return;
+
+            let sumaZona = 0;
+
+            for (let i = 1; i <= cantidadActividades; i++) {
+                const aiVal = parseFloat(row.querySelector(`.ai-input[data-act="${i}"]`)?.value) || 0;
+                const amVal = parseFloat(row.querySelector(`.am-input[data-act="${i}"]`)?.value) || 0;
+
+                sumaZona += (amVal > 0) ? amVal : aiVal;
+            }
+
+            const evalVal = parseFloat(row.querySelector(`.eval-input`)?.value) || 0;
+            const notaFinal = sumaZona + evalVal;
+
+            document.getElementById(`zona-${estId}`).innerText = sumaZona;
+            document.getElementById(`final-${estId}`).innerText = notaFinal;
+        }
+
+        async function guardarTodo() {
+            if (!datosCargaActual) return alert("Seleccione una carga académica primero.");
+
+            const btn = document.getElementById('btnGuardar');
+            btn.disabled = true;
+            btn.innerText = "💾 Guardando...";
+
+            try {
+                for (let i = 1; i <= cantidadActividades; i++) {
+                    const descAI = document.getElementById(`desc-ai-${i}`)?.value || '';
+                    const fechaAI = document.getElementById(`fecha-ai-${i}`)?.value || null;
+                    const punteoAI = parseFloat(document.getElementById(`punteo-ai-${i}`)?.value) || 0;
+
+                    const descAM = document.getElementById(`desc-am-${i}`)?.value || '';
+                    const fechaAM = document.getElementById(`fecha-am-${i}`)?.value || null;
+                    const punteoAM = parseFloat(document.getElementById(`punteo-am-${i}`)?.value) || 0;
+
+                    await supabaseClient.from('actividades_bloque').upsert([{
+                        grado_id: datosCargaActual.gradoId,
+                        asignatura_id: datosCargaActual.asignaturaId,
+                        bloque: datosCargaActual.bloque,
+                        numero_actividad: i,
+                        descripcion_ai: descAI,
+                        fecha_ai: fechaAI,
+                        punteo_ai: punteoAI,
+                        descripcion_am: descAM,
+                        fecha_am: fechaAM,
+                        punteo_am: punteoAM
+                    }], { onConflict: 'grado_id,asignatura_id,bloque,numero_actividad' });
+                }
+
+                for (const est of listaEstudiantes) {
+                    const row = document.getElementById(`row-est-${est.id}`);
+                    if (!row) continue;
+
+                    let punteosAI = {};
+                    let punteosAM = {};
+
+                    for (let i = 1; i <= cantidadActividades; i++) {
+                        const valAI = row.querySelector(`.ai-input[data-act="${i}"]`)?.value;
+                        const valAM = row.querySelector(`.am-input[data-act="${i}"]`)?.value;
+
+                        if (valAI !== "" && valAI !== undefined) punteosAI[i] = parseFloat(valAI);
+                        if (valAM !== "" && valAM !== undefined) punteosAM[i] = parseFloat(valAM);
+                    }
+
+                    const evalVal = parseFloat(row.querySelector(`.eval-input`)?.value) || 0;
+
+                    await supabaseClient.from('calificaciones_estudiantes').upsert([{
+                        estudiante_id: est.id,
+                        grado_id: datosCargaActual.gradoId,
+                        asignatura_id: datosCargaActual.asignaturaId,
+                        bloque: datosCargaActual.bloque,
+                        punteos_ai: punteosAI,
+                        punteos_am: punteosAM,
+                        punteo_evaluacion: evalVal
+                    }], { onConflict: 'estudiante_id,grado_id,asignatura_id,bloque' });
+                }
+
+                alert("✅ ¡Todas las notas y actividades se guardaron con éxito!");
+
+            } catch (err) {
+                console.error(err);
+                alert("Error al guardar los datos.");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "💾 Guardar Cambios";
+            }
+        }
+
+        function exportarExcel() {
+            if (!datosCargaActual) return alert("Cargue primero una asignación.");
+            const tabla = document.getElementById('tablaRejilla');
+            const wb = XLSX.utils.table_to_book(tabla, { sheet: "Cuadro de Notas" });
+            XLSX.writeFile(wb, `Cuadro_Notas_${datosCargaActual.gradoNombre}_Bloque${datosCargaActual.bloque}.xlsx`);
+        }
+
+        function exportarPDF() {
+            if (!datosCargaActual) return alert("Cargue primero una asignación.");
+            const elemento = document.getElementById('hojaImpresion');
+            const opt = {
+                margin:       0.2,
+                filename:     `Cuadro_Notas_${datosCargaActual.gradoNombre}_B${datosCargaActual.bloque}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2 },
+                jsPDF:        { unit: 'in', format: 'legal', orientation: 'landscape' }
+            };
+            html2pdf().set(opt).from(elemento).save();
+        }
+    </script>
+</body>
+</html>
