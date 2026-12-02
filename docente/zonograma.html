@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zonograma Docente - Beth Shalom / Maya Tikal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Cliente Oficial de Supabase JS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .hoja-zonograma {
+                box-shadow: none !important;
+                border: none !important;
+                border-radius: 0 !important;
+                padding: 0.4cm !important;
+                max-width: 100% !important;
+                width: 100% !important;
+            }
+            table, th, td {
+                border-color: #1e293b !important;
+            }
+            tr {
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- BARRA DE NAVEGACIÓN SUPERIOR (NO IMPRIMIBLE) -->
+    <header class="bg-indigo-900 text-white shadow-md p-4 no-print">
+        <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <img src="../assets/BS_Logo_3D.png" alt="Logo" class="w-10 h-10 object-contain">
+                <div>
+                    <h1 class="text-base font-bold">Liceo Cristiano "Beth Shalom" / Maya Tikal</h1>
+                    <p class="text-xs text-indigo-200">Módulo de Zonograma por Bloque</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 text-sm">
+                <span id="userInfo" class="bg-indigo-800 px-3 py-1 rounded-full text-xs font-semibold">Cargando usuario...</span>
+                <a id="btnVolverAdmin" href="../admin/dashboard.html" class="hidden bg-indigo-800 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded shadow transition font-bold">
+                    🏠 Dashboard Admin
+                </a>
+                <button onclick="cerrarSesion()" class="bg-red-600 hover:bg-red-700 text-white text-xs px-3 py-1.5 rounded shadow transition font-bold">
+                    🔒 Cerrar Sesión
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="max-w-6xl mx-auto p-6 w-full flex-1 space-y-6">
+
+        <!-- CONTROLES DE SELECCIÓN Y ACCIONES (NO IMPRIMIBLE) -->
+        <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4 no-print">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+                <h2 class="text-xl font-extrabold text-slate-800">Configuración del Zonograma</h2>
+                <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-4 py-2.5 rounded-lg font-bold transition shadow">
+                    🖨️ Imprimir / Guardar PDF
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Carga Académica (Docente / Grado / Asignatura)</label>
+                    <select id="selectAsignacion" onchange="cambiarFiltroZonograma()" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none bg-white focus:ring-2 focus:ring-indigo-500">
+                        <option value="">Cargando asignaciones...</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Bloque o Unidad</label>
+                    <select id="selectBloque" onchange="cambiarFiltroZonograma()" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none bg-white focus:ring-2 focus:ring-indigo-500">
+                        <option value="1">I Bloque / I Unidad</option>
+                        <option value="2" selected>II Bloque / II Unidad</option>
+                        <option value="3">III Bloque / III Unidad</option>
+                        <option value="4">IV Bloque / IV Unidad</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t text-xs">
+                <div id="resumenPuntos" class="font-bold px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700">
+                    Total acumulado: 0 / 100 puntos
+                </div>
+                <span id="estadoOperacion" class="text-slate-500"></span>
+            </div>
+        </section>
+
+        <!-- FORMULARIO PARA AGREGAR O EDITAR ACTIVIDAD (NO IMPRIMIBLE) -->
+        <section id="seccionFormularioActividad" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4 no-print">
+            <div class="flex items-center justify-between gap-2">
+                <h3 id="tituloFormularioAct" class="font-bold text-indigo-900 text-sm uppercase">Agregar Actividad al Zonograma</h3>
+                <span id="badgeEdicion" class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
+                    Modo edición activo
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">No. (Numeral)</label>
+                    <input type="number" id="actNumeral" min="1" placeholder="Ej: 1" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nombre de la Actividad</label>
+                    <input type="text" id="actNombre" placeholder="Ej: Guía No. 1 o Evaluación de bloque" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Punteo Máximo</label>
+                    <input type="number" id="actPunteo" step="0.5" min="0" max="100" placeholder="Ej: 10" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Descripción de la Actividad</label>
+                    <textarea id="actDescripcion" rows="2" placeholder="Detalle de instrucciones, entregables o criterios..." class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Fecha de Entrega</label>
+                    <input type="text" id="actFecha" placeholder="Ej: Semana del 06 al 10 de abril" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none">
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+                <button type="button" onclick="guardarActividad()" id="btnGuardarAct" class="flex-1 bg-indigo-900 hover:bg-indigo-800 text-white text-xs py-3 rounded-lg font-bold transition shadow">
+                    + Agregar Actividad al Zonograma
+                </button>
+                <button type="button" onclick="cancelarEdicion()" id="btnCancelarEdicion" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs px-5 py-3 rounded-lg font-bold transition">
+                    Cancelar edición
+                </button>
+            </div>
+        </section>
+
+        <!-- HOJA DEL ZONOGRAMA (VISTA EN PANTALLA E IMPRESIÓN) -->
+        <article class="hoja-zonograma bg-white p-8 rounded-2xl shadow-sm border border-slate-200 space-y-6">
+            
+            <!-- Encabezado Institucional y Datos del Curso -->
+            <div class="flex flex-col sm:flex-row items-center gap-4 border-b-2 border-slate-800 pb-4">
+                <img src="../assets/BS_Logo_3D.png" alt="Logo Institucional" class="w-16 h-16 object-contain">
+                <div class="text-center sm:text-left flex-1">
+                    <h2 class="text-lg font-extrabold uppercase text-slate-900">Liceo Cristiano "Beth Shalom"</h2>
+                    <p class="text-xs text-slate-600">Calzada Asiole 10-55, Amatitlán, Guatemala</p>
+                    <p class="text-xs font-bold uppercase text-indigo-900 mt-1" id="lblTituloBloque">ZONOGRAMA DE ACTIVIDADES — II BLOQUE</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs bg-slate-50 p-3 rounded-lg border border-slate-300">
+                <div>
+                    <span class="font-bold uppercase text-slate-600">Docente:</span>
+                    <span id="docNombre" class="font-semibold text-slate-900 block sm:inline">---</span>
+                </div>
+                <div>
+                    <span class="font-bold uppercase text-slate-600">Grado:</span>
+                    <span id="docGrado" class="font-semibold text-slate-900 block sm:inline">---</span>
+                </div>
+                <div>
+                    <span class="font-bold uppercase text-slate-600">Asignatura:</span>
+                    <span id="docAsignatura" class="font-semibold text-slate-900 block sm:inline">---</span>
+                </div>
+            </div>
+
+            <!-- Tabla de Actividades -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs border-collapse border border-slate-800">
+                    <thead>
+                        <tr class="bg-slate-200 text-slate-900 uppercase">
+                            <th class="border border-slate-800 p-2 w-12 text-center">No.</th>
+                            <th class="border border-slate-800 p-2 w-44 text-left">Nombre de la actividad</th>
+                            <th class="border border-slate-800 p-2 text-left">Descripción de la actividad</th>
+                            <th class="border border-slate-800 p-2 w-36 text-left">Fecha de entrega</th>
+                            <th class="border border-slate-800 p-2 w-24 text-center">Punteo asignado</th>
+                            <th class="border border-slate-800 p-2 w-24 text-center no-print">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaZonogramaBody">
+                        <tr>
+                            <td colspan="6" class="border border-slate-800 p-4 text-center text-slate-500">
+                                Seleccione una carga académica para ver o registrar actividades.
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr class="bg-slate-100 font-extrabold text-slate-900">
+                            <td colspan="4" class="border border-slate-800 p-2 text-right uppercase">TOTAL</td>
+                            <td id="celdaTotalPuntos" class="border border-slate-800 p-2 text-center">0 puntos</td>
+                            <td class="border border-slate-800 p-2 no-print"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Nota Importante y Firmas Físicas -->
+            <div class="space-y-4 pt-2 text-xs">
+                <div class="border border-slate-400 rounded-lg p-3 bg-slate-50">
+                    <p class="font-bold uppercase text-slate-800 mb-1">Nota importante:</p>
+                    <p class="text-slate-700 leading-relaxed">
+                        El plan de mejora se autoriza por coordinación previamente solo si la inasistencia es justificable, y debe entregarse en la clase siguiente a la inasistencia al docente del Área.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-8 pt-10 text-center">
+                    <div class="border-t border-slate-800 pt-2 font-bold uppercase text-slate-800">
+                        Firma Profesor
+                    </div>
+                    <div class="border-t border-slate-800 pt-2 font-bold uppercase text-slate-800">
+                        Firma Coordinación
+                    </div>
+                    <div class="border-t border-slate-800 pt-2 font-bold uppercase text-slate-800">
+                        Firma Padre de Familia
+                    </div>
+                </div>
+            </div>
+
+        </article>
+    </main>
+
+    <!-- SCRIPTS DE SEGURIDAD Y LÓGICA -->
+    <script src="../js/supabase-client.js"></script>
+    <script src="../js/auth-guard.js"></script>
+    <script>
+        let usuarioActual = null;
+        let asignacionesCargadas = [];
+        let actividadesCargadas = [];
+        let actividadEditandoId = null;
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            const perfil = await verificarAccesoPorRol(['docente', 'admin', 'director']);
+            if (!perfil) return;
+
+            usuarioActual = perfil;
+            document.getElementById('userInfo').innerText = `${perfil.nombre_completo || 'Usuario'} (${perfil.rol})`;
+
+            if (perfil.rol === 'admin' || perfil.rol === 'director') {
+                document.getElementById('btnVolverAdmin').classList.remove('hidden');
+            }
+
+            await cargarAsignaciones();
+        });
+
+        async function cerrarSesion() {
+            await supabaseClient.auth.signOut();
+            window.location.href = '../index.html';
+        }
+
+        function escapeHTML(valor) {
+            return String(valor ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        async function cambiarFiltroZonograma() {
+            cancelarEdicion(false);
+            await cargarActividadesZonograma();
+        }
+
+        async function cargarAsignaciones() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            const select = document.getElementById('selectAsignacion');
+
+            let query = supabaseClient
+                .from('asignacion_docente')
+                .select(`
+                    id,
+                    usuario_id,
+                    perfiles_usuarios(nombre_completo),
+                    grados(nombre_grado),
+                    asignaturas(nombre_asignatura)
+                `);
+
+            if (usuarioActual.rol === 'docente' && session?.user?.id) {
+                query = query.eq('usuario_id', session.user.id);
+            }
+
+            const { data, error } = await query;
+
+            if (error) {
+                console.error(error);
+                select.innerHTML = '<option value="">Error al cargar asignaciones</option>';
+                return;
+            }
+
+            asignacionesCargadas = data || [];
+
+            if (asignacionesCargadas.length === 0) {
+                select.innerHTML = '<option value="">No hay cargas académicas asignadas</option>';
+                return;
+            }
+
+            select.innerHTML = '<option value="">Seleccione una carga académica...</option>' +
+                asignacionesCargadas.map(item => {
+                    const doc = item.perfiles_usuarios?.nombre_completo || 'Docente';
+                    const grado = item.grados?.nombre_grado || 'Grado';
+                    const asig = item.asignaturas?.nombre_asignatura || 'Asignatura';
+                    return `<option value="${escapeHTML(item.id)}">${escapeHTML(asig)} — ${escapeHTML(grado)} (${escapeHTML(doc)})</option>`;
+                }).join('');
+
+            if (asignacionesCargadas.length === 1) {
+                select.value = asignacionesCargadas[0].id;
+                await cargarActividadesZonograma();
+            }
+        }
+
+        function actualizarEncabezadoHoja() {
+            const asignacionId = document.getElementById('selectAsignacion').value;
+            const bloqueVal = parseInt(document.getElementById('selectBloque').value, 10);
+            const textoBloque = document.getElementById('selectBloque').selectedOptions[0]?.text || '';
+
+            document.getElementById('lblTituloBloque').innerText = `ZONOGRAMA DE ACTIVIDADES — ${textoBloque.toUpperCase()}`;
+
+            const asignacion = asignacionesCargadas.find(a => String(a.id) === String(asignacionId));
+            document.getElementById('docNombre').innerText = asignacion?.perfiles_usuarios?.nombre_completo || '---';
+            document.getElementById('docGrado').innerText = asignacion?.grados?.nombre_grado || '---';
+            document.getElementById('docAsignatura').innerText = asignacion?.asignaturas?.nombre_asignatura || '---';
+
+            return { asignacionId, bloqueVal };
+        }
+
+        function siguienteNumeralSugerido() {
+            if (!actividadesCargadas.length) return 1;
+            const maxNum = Math.max(...actividadesCargadas.map(a => parseInt(a.numeral, 10) || 0));
+            return maxNum + 1;
+        }
+
+        async function cargarActividadesZonograma() {
+            const { asignacionId, bloqueVal } = actualizarEncabezadoHoja();
+            const tbody = document.getElementById('tablaZonogramaBody');
+
+            if (!asignacionId) {
+                actividadesCargadas = [];
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="border border-slate-800 p-4 text-center text-slate-500">
+                            Seleccione una carga académica para ver o registrar actividades.
+                        </td>
+                    </tr>`;
+                actualizarTotales(0);
+                return;
+            }
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="border border-slate-800 p-4 text-center text-slate-400">
+                        Cargando actividades...
+                    </td>
+                </tr>`;
+
+            const { data, error } = await supabaseClient
+                .from('zonogramas_actividades')
+                .select('*')
+                .eq('asignacion_curso_id', asignacionId)
+                .eq('bloque', bloqueVal)
+                .order('numeral', { ascending: true });
+
+            if (error) {
+                console.error(error);
+                actividadesCargadas = [];
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="border border-slate-800 p-4 text-center text-red-600">
+                            Error al consultar actividades del zonograma.
+                        </td>
+                    </tr>`;
+                actualizarTotales(0);
+                return;
+            }
+
+            actividadesCargadas = data || [];
+
+            if (actividadesCargadas.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="border border-slate-800 p-4 text-center text-slate-400">
+                            Aún no hay actividades registradas para este bloque.
+                        </td>
+                    </tr>`;
+                actualizarTotales(0);
+                if (!actividadEditandoId) {
+                    document.getElementById('actNumeral').value = 1;
+                }
+                return;
+            }
+
+            let sumaPuntos = 0;
+            tbody.innerHTML = '';
+
+            actividadesCargadas.forEach(act => {
+                const pts = parseFloat(act.punteo_maximo) || 0;
+                sumaPuntos += pts;
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50' + (String(act.id) === String(actividadEditandoId) ? ' bg-amber-50' : '');
+
+                const tdNum = document.createElement('td');
+                tdNum.className = 'border border-slate-800 p-2 text-center font-bold';
+                tdNum.textContent = act.numeral;
+
+                const tdNombre = document.createElement('td');
+                tdNombre.className = 'border border-slate-800 p-2 font-semibold';
+                tdNombre.textContent = act.nombre_actividad;
+
+                const tdDesc = document.createElement('td');
+                tdDesc.className = 'border border-slate-800 p-2 whitespace-pre-line';
+                tdDesc.textContent = act.descripcion;
+
+                const tdFecha = document.createElement('td');
+                tdFecha.className = 'border border-slate-800 p-2';
+                tdFecha.textContent = act.fecha_entrega;
+
+                const tdPts = document.createElement('td');
+                tdPts.className = 'border border-slate-800 p-2 text-center font-bold';
+                tdPts.textContent = `${pts} pts`;
+
+                const tdAccion = document.createElement('td');
+                tdAccion.className = 'border border-slate-800 p-2 text-center no-print whitespace-nowrap space-x-1';
+
+                const btnEdit = document.createElement('button');
+                btnEdit.type = 'button';
+                btnEdit.className = 'bg-amber-500 hover:bg-amber-600 text-white text-xs px-2 py-1 rounded font-bold';
+                btnEdit.textContent = '✏️';
+                btnEdit.title = 'Editar actividad';
+                btnEdit.addEventListener('click', () => iniciarEdicionActividad(act.id));
+
+                const btnDel = document.createElement('button');
+                btnDel.type = 'button';
+                btnDel.className = 'bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 rounded font-bold';
+                btnDel.textContent = '🗑️';
+                btnDel.title = 'Eliminar actividad';
+                btnDel.addEventListener('click', () => eliminarActividad(act.id));
+
+                tdAccion.append(btnEdit, btnDel);
+                tr.append(tdNum, tdNombre, tdDesc, tdFecha, tdPts, tdAccion);
+                tbody.appendChild(tr);
+            });
+
+            actualizarTotales(sumaPuntos);
+            if (!actividadEditandoId) {
+                document.getElementById('actNumeral').value = siguienteNumeralSugerido();
+            }
+        }
+
+        function iniciarEdicionActividad(id) {
+            const act = actividadesCargadas.find(item => String(item.id) === String(id));
+            if (!act) return;
+
+            actividadEditandoId = act.id;
+            document.getElementById('actNumeral').value = act.numeral ?? '';
+            document.getElementById('actNombre').value = act.nombre_actividad ?? '';
+            document.getElementById('actDescripcion').value = act.descripcion ?? '';
+            document.getElementById('actFecha').value = act.fecha_entrega ?? '';
+            document.getElementById('actPunteo').value = act.punteo_maximo ?? '';
+
+            document.getElementById('tituloFormularioAct').innerText = `Editando Actividad No. ${act.numeral}`;
+            document.getElementById('badgeEdicion').classList.remove('hidden');
+            document.getElementById('btnGuardarAct').innerText = '💾 Guardar Cambios';
+            document.getElementById('btnGuardarAct').className = 'flex-1 bg-amber-600 hover:bg-amber-700 text-white text-xs py-3 rounded-lg font-bold transition shadow';
+            document.getElementById('btnCancelarEdicion').classList.remove('hidden');
+
+            document.getElementById('seccionFormularioActividad').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function cancelarEdicion(limpiarCampos = true) {
+            actividadEditandoId = null;
+            document.getElementById('tituloFormularioAct').innerText = 'Agregar Actividad al Zonograma';
+            document.getElementById('badgeEdicion').classList.add('hidden');
+            document.getElementById('btnGuardarAct').innerText = '+ Agregar Actividad al Zonograma';
+            document.getElementById('btnGuardarAct').className = 'flex-1 bg-indigo-900 hover:bg-indigo-800 text-white text-xs py-3 rounded-lg font-bold transition shadow';
+            document.getElementById('btnCancelarEdicion').classList.add('hidden');
+
+            if (limpiarCampos) {
+                document.getElementById('actNombre').value = '';
+                document.getElementById('actDescripcion').value = '';
+                document.getElementById('actFecha').value = '';
+                document.getElementById('actPunteo').value = '';
+                document.getElementById('actNumeral').value = siguienteNumeralSugerido();
+            }
+        }
+
+        function actualizarTotales(sumaPuntos) {
+            const totalFormateado = Number(sumaPuntos.toFixed(2));
+            document.getElementById('celdaTotalPuntos').innerText = `${totalFormateado} puntos`;
+
+            const badge = document.getElementById('resumenPuntos');
+            badge.innerText = `Total acumulado: ${totalFormateado} / 100 puntos`;
+
+            if (totalFormateado === 100) {
+                badge.className = 'font-bold px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-800';
+            } else if (totalFormateado > 100) {
+                badge.className = 'font-bold px-3 py-1.5 rounded-lg bg-red-100 text-red-800';
+            } else {
+                badge.className = 'font-bold px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800';
+            }
+        }
+
+        async function guardarActividad() {
+            const asignacionId = document.getElementById('selectAsignacion').value;
+            const bloqueVal = parseInt(document.getElementById('selectBloque').value, 10);
+            const numeral = parseInt(document.getElementById('actNumeral').value, 10);
+            const nombre = document.getElementById('actNombre').value.trim();
+            const descripcion = document.getElementById('actDescripcion').value.trim();
+            const fecha = document.getElementById('actFecha').value.trim();
+            const punteo = parseFloat(document.getElementById('actPunteo').value);
+            const btn = document.getElementById('btnGuardarAct');
+
+            if (!asignacionId) {
+                return alert("Seleccione primero una carga académica.");
+            }
+            if (!numeral || numeral < 1 || !nombre || !descripcion || !fecha || isNaN(punteo) || punteo < 0) {
+                return alert("Complete todos los campos de la actividad con un punteo válido.");
+            }
+
+            const estaEditando = Boolean(actividadEditandoId);
+            btn.disabled = true;
+            btn.innerText = estaEditando ? "Guardando cambios..." : "Guardando actividad...";
+
+            const payload = {
+                numeral: numeral,
+                nombre_actividad: nombre,
+                descripcion: descripcion,
+                fecha_entrega: fecha,
+                punteo_maximo: punteo
+            };
+
+            let error = null;
+
+            if (estaEditando) {
+                const res = await supabaseClient
+                    .from('zonogramas_actividades')
+                    .update(payload)
+                    .eq('id', actividadEditandoId);
+                error = res.error;
+            } else {
+                const res = await supabaseClient
+                    .from('zonogramas_actividades')
+                    .insert([{
+                        asignacion_curso_id: asignacionId,
+                        bloque: bloqueVal,
+                        ...payload
+                    }]);
+                error = res.error;
+            }
+
+            btn.disabled = false;
+
+            if (error) {
+                console.error(error);
+                btn.innerText = estaEditando ? "💾 Guardar Cambios" : "+ Agregar Actividad al Zonograma";
+                return alert("Error al guardar actividad: " + error.message);
+            }
+
+            cancelarEdicion(true);
+            await cargarActividadesZonograma();
+        }
+
+        async function eliminarActividad(id) {
+            if (!confirm("¿Desea eliminar esta actividad del zonograma?")) return;
+
+            const { error } = await supabaseClient
+                .from('zonogramas_actividades')
+                .delete()
+                .eq('id', id);
+
+            if (error) {
+                console.error(error);
+                return alert("Error al eliminar actividad: " + error.message);
+            }
+
+            if (String(actividadEditandoId) === String(id)) {
+                cancelarEdicion(true);
+            }
+
+            await cargarActividadesZonograma();
+        }
+    </script>
+</body>
+</html>
