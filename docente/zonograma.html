@@ -4,12 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Zonograma Docente - Beth Shalom / Maya Tikal</title>
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Cliente Oficial de Supabase JS -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         @media print {
+            @page {
+                size: 8.5in 13in portrait;
+                margin: 0.4cm;
+            }
             body {
                 background: #ffffff !important;
                 color: #000000 !important;
@@ -23,15 +25,32 @@
                 box-shadow: none !important;
                 border: none !important;
                 border-radius: 0 !important;
-                padding: 0.4cm !important;
+                padding: 0 !important;
                 max-width: 100% !important;
                 width: 100% !important;
             }
-            table, th, td {
-                border-color: #1e293b !important;
+            .hoja-zonograma .overflow-x-auto {
+                overflow: visible !important;
             }
-            tr {
-                break-inside: avoid;
+            .hoja-zonograma table {
+                width: 100% !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+                font-size: 8.5pt !important;
+                line-height: 1.2 !important;
+            }
+            .hoja-zonograma th,
+            .hoja-zonograma td {
+                border: 1px solid #1e293b !important;
+                padding: 3px 5px !important;
+                vertical-align: top !important;
+                overflow-wrap: anywhere !important;
+                word-break: break-word !important;
+                white-space: normal !important;
+            }
+            .hoja-zonograma tr {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
         }
     </style>
@@ -50,6 +69,9 @@
             </div>
             <div class="flex items-center gap-3 text-sm">
                 <span id="userInfo" class="bg-indigo-800 px-3 py-1 rounded-full text-xs font-semibold">Cargando usuario...</span>
+                <a href="control-estrategias.html" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs px-3 py-1.5 rounded shadow transition font-bold">
+                    📊 Control de Estrategias
+                </a>
                 <a id="btnVolverAdmin" href="../admin/dashboard.html" class="hidden bg-indigo-800 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded shadow transition font-bold">
                     🏠 Dashboard Admin
                 </a>
@@ -67,12 +89,17 @@
         <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4 no-print">
             <div class="flex flex-wrap justify-between items-center gap-2">
                 <h2 class="text-xl font-extrabold text-slate-800">Configuración del Zonograma</h2>
-                <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-4 py-2.5 rounded-lg font-bold transition shadow">
-                    🖨️ Imprimir / Guardar PDF
-                </button>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="guardarConfigBloque()" id="btnGuardarConfigBloque" class="bg-indigo-900 hover:bg-indigo-800 text-white text-xs px-4 py-2.5 rounded-lg font-bold transition shadow">
+                        💾 Guardar Lapso y Evaluación
+                    </button>
+                    <button type="button" onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-4 py-2.5 rounded-lg font-bold transition shadow">
+                        🖨️ Imprimir / Guardar PDF
+                    </button>
+                </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Carga Académica (Docente / Grado / Asignatura)</label>
                     <select id="selectAsignacion" onchange="cambiarFiltroZonograma()" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none bg-white focus:ring-2 focus:ring-indigo-500">
@@ -88,20 +115,46 @@
                         <option value="4">IV Bloque / IV Unidad</option>
                     </select>
                 </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Lapso / Meses del Bloque</label>
+                    <input type="text" id="txtLapsoBloque" oninput="actualizarEncabezadoHoja()" placeholder="Ej: enero-marzo" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+            </div>
+
+            <!-- SECCIÓN SEPARADA PARA EVALUACIÓN DEL BLOQUE (NO IMPRIMIBLE EN FORMULARIO, SE REFLEJA EN LA HOJA) -->
+            <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-xs font-extrabold uppercase text-indigo-950">Evaluación del Bloque (Separada de Zona para evitar duplicar en Planilla)</h3>
+                    <span class="text-[11px] text-indigo-800 font-semibold">Zona + Evaluación = 100 pts</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Puntos de Evaluación</label>
+                        <input type="number" id="txtEvalPuntos" step="0.5" min="0" max="100" oninput="sincronizarEvaluacionHoja()" placeholder="Ej: 30" class="w-full border border-slate-300 bg-white p-2 text-sm rounded-lg outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Fecha / Semana Evaluación</label>
+                        <input type="text" id="txtEvalFecha" oninput="sincronizarEvaluacionHoja()" placeholder="Ej: Del 25 al 29 de mayo" class="w-full border border-slate-300 bg-white p-2 text-sm rounded-lg outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Tema / Indicaciones Evaluación</label>
+                        <input type="text" id="txtEvalDesc" oninput="sincronizarEvaluacionHoja()" placeholder="Ej: Evaluación objetiva de contenidos del bloque" class="w-full border border-slate-300 bg-white p-2 text-sm rounded-lg outline-none">
+                    </div>
+                </div>
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t text-xs">
                 <div id="resumenPuntos" class="font-bold px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700">
-                    Total acumulado: 0 / 100 puntos
+                    Zona: 0 pts + Evaluación: 0 pts = Total: 0 / 100 pts
                 </div>
                 <span id="estadoOperacion" class="text-slate-500"></span>
             </div>
         </section>
 
-        <!-- FORMULARIO PARA AGREGAR O EDITAR ACTIVIDAD (NO IMPRIMIBLE) -->
+        <!-- FORMULARIO PARA AGREGAR O EDITAR ACTIVIDAD DE ZONA (NO IMPRIMIBLE) -->
         <section id="seccionFormularioActividad" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4 no-print">
             <div class="flex items-center justify-between gap-2">
-                <h3 id="tituloFormularioAct" class="font-bold text-indigo-900 text-sm uppercase">Agregar Actividad al Zonograma</h3>
+                <h3 id="tituloFormularioAct" class="font-bold text-indigo-900 text-sm uppercase">Agregar Actividad de Zona al Zonograma</h3>
                 <span id="badgeEdicion" class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
                     Modo edición activo
                 </span>
@@ -114,7 +167,7 @@
                 </div>
                 <div class="md:col-span-2">
                     <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nombre de la Actividad</label>
-                    <input type="text" id="actNombre" placeholder="Ej: Guía No. 1 o Evaluación de bloque" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none">
+                    <input type="text" id="actNombre" placeholder="Ej: Guía No. 1" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Punteo Máximo</label>
@@ -144,7 +197,7 @@
         </section>
 
         <!-- HOJA DEL ZONOGRAMA (VISTA EN PANTALLA E IMPRESIÓN) -->
-        <article class="hoja-zonograma bg-white p-8 rounded-2xl shadow-sm border border-slate-200 space-y-6">
+        <article class="hoja-zonograma bg-white p-8 rounded-2xl shadow-sm border border-slate-200 space-y-5">
             
             <!-- Encabezado Institucional y Datos del Curso -->
             <div class="flex flex-col sm:flex-row items-center gap-4 border-b-2 border-slate-800 pb-4">
@@ -153,6 +206,7 @@
                     <h2 class="text-lg font-extrabold uppercase text-slate-900">Liceo Cristiano "Beth Shalom"</h2>
                     <p class="text-xs text-slate-600">Calzada Asiole 10-55, Amatitlán, Guatemala</p>
                     <p class="text-xs font-bold uppercase text-indigo-900 mt-1" id="lblTituloBloque">ZONOGRAMA DE ACTIVIDADES — II BLOQUE</p>
+                    <p class="text-xs font-bold uppercase text-slate-800 mt-0.5 hidden" id="lblLapsoHoja"></p>
                 </div>
             </div>
 
@@ -171,17 +225,17 @@
                 </div>
             </div>
 
-            <!-- Tabla de Actividades -->
+            <!-- Tabla de Actividades de Zona + Fila Separada de Evaluación -->
             <div class="overflow-x-auto">
                 <table class="w-full text-xs border-collapse border border-slate-800">
                     <thead>
                         <tr class="bg-slate-200 text-slate-900 uppercase">
-                            <th class="border border-slate-800 p-2 w-12 text-center">No.</th>
-                            <th class="border border-slate-800 p-2 w-44 text-left">Nombre de la actividad</th>
-                            <th class="border border-slate-800 p-2 text-left">Descripción de la actividad</th>
-                            <th class="border border-slate-800 p-2 w-36 text-left">Fecha de entrega</th>
-                            <th class="border border-slate-800 p-2 w-24 text-center">Punteo asignado</th>
-                            <th class="border border-slate-800 p-2 w-24 text-center no-print">Acción</th>
+                            <th class="border border-slate-800 p-2 w-[7%] text-center">No.</th>
+                            <th class="border border-slate-800 p-2 w-[21%] text-left">Nombre de la actividad</th>
+                            <th class="border border-slate-800 p-2 w-[38%] text-left">Descripción de la actividad</th>
+                            <th class="border border-slate-800 p-2 w-[19%] text-left">Fecha de entrega</th>
+                            <th class="border border-slate-800 p-2 w-[15%] text-center">Punteo asignado</th>
+                            <th class="border border-slate-800 p-2 w-20 text-center no-print">Acción</th>
                         </tr>
                     </thead>
                     <tbody id="tablaZonogramaBody">
@@ -191,9 +245,19 @@
                             </td>
                         </tr>
                     </tbody>
+                    <tbody id="tablaEvaluacionBody">
+                        <tr class="bg-indigo-50/60 font-semibold text-slate-900">
+                            <td class="border border-slate-800 p-2 text-center font-bold">EV</td>
+                            <td class="border border-slate-800 p-2 font-extrabold uppercase">Evaluación de bloque</td>
+                            <td id="hojaEvalDesc" class="border border-slate-800 p-2">Evaluación final del bloque</td>
+                            <td id="hojaEvalFecha" class="border border-slate-800 p-2">---</td>
+                            <td id="hojaEvalPuntos" class="border border-slate-800 p-2 text-center font-extrabold">0 pts</td>
+                            <td class="border border-slate-800 p-2 no-print"></td>
+                        </tr>
+                    </tbody>
                     <tfoot>
                         <tr class="bg-slate-100 font-extrabold text-slate-900">
-                            <td colspan="4" class="border border-slate-800 p-2 text-right uppercase">TOTAL</td>
+                            <td colspan="4" class="border border-slate-800 p-2 text-right uppercase">TOTAL ZONA + EVALUACIÓN</td>
                             <td id="celdaTotalPuntos" class="border border-slate-800 p-2 text-center">0 puntos</td>
                             <td class="border border-slate-800 p-2 no-print"></td>
                         </tr>
@@ -234,6 +298,7 @@
         let asignacionesCargadas = [];
         let actividadesCargadas = [];
         let actividadEditandoId = null;
+        let sumaZonaActual = 0;
 
         document.addEventListener("DOMContentLoaded", async () => {
             const perfil = await verificarAccesoPorRol(['docente', 'admin', 'director']);
@@ -261,6 +326,97 @@
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
+        }
+
+        function sincronizarEvaluacionHoja() {
+            const pts = parseFloat(document.getElementById('txtEvalPuntos')?.value) || 0;
+            const fecha = (document.getElementById('txtEvalFecha')?.value || '').trim();
+            const desc = (document.getElementById('txtEvalDesc')?.value || '').trim();
+
+            document.getElementById('hojaEvalPuntos').innerText = `${Number(pts.toFixed(2))} pts`;
+            document.getElementById('hojaEvalFecha').innerText = fecha || '---';
+            document.getElementById('hojaEvalDesc').innerText = desc || 'Evaluación final del bloque';
+
+            actualizarTotales(sumaZonaActual);
+        }
+
+        async function cargarConfigBloque(asignacionId, bloqueVal) {
+            const inputLapso = document.getElementById('txtLapsoBloque');
+            const inputEvalPts = document.getElementById('txtEvalPuntos');
+            const inputEvalFecha = document.getElementById('txtEvalFecha');
+            const inputEvalDesc = document.getElementById('txtEvalDesc');
+            const estado = document.getElementById('estadoOperacion');
+
+            inputLapso.value = '';
+            inputEvalPts.value = '';
+            inputEvalFecha.value = '';
+            inputEvalDesc.value = '';
+
+            if (!asignacionId) {
+                actualizarEncabezadoHoja();
+                sincronizarEvaluacionHoja();
+                return;
+            }
+
+            const { data, error } = await supabaseClient
+                .from('zonogramas_config')
+                .select('*')
+                .eq('asignacion_curso_id', asignacionId)
+                .eq('bloque', String(bloqueVal))
+                .maybeSingle();
+
+            if (error) {
+                console.error("Error cargando zonogramas_config desde Supabase:", error);
+                if (estado) estado.innerText = `Error al cargar configuración: ${error.message}`;
+            } else if (data) {
+                if (typeof data.lapso === 'string') inputLapso.value = data.lapso;
+                if (data.eval_puntos !== undefined && data.eval_puntos !== null) inputEvalPts.value = data.eval_puntos;
+                if (typeof data.eval_fecha === 'string') inputEvalFecha.value = data.eval_fecha;
+                if (typeof data.eval_desc === 'string') inputEvalDesc.value = data.eval_desc;
+            }
+
+            actualizarEncabezadoHoja();
+            sincronizarEvaluacionHoja();
+        }
+
+        async function guardarConfigBloque() {
+            const asignacionId = document.getElementById('selectAsignacion').value;
+            const bloqueVal = parseInt(document.getElementById('selectBloque').value, 10);
+            const lapsoTexto = document.getElementById('txtLapsoBloque').value.trim();
+            const evalPtsRaw = document.getElementById('txtEvalPuntos').value;
+            const evalPts = evalPtsRaw !== '' ? parseFloat(evalPtsRaw) : null;
+            const evalFecha = document.getElementById('txtEvalFecha').value.trim();
+            const evalDesc = document.getElementById('txtEvalDesc').value.trim();
+            const estado = document.getElementById('estadoOperacion');
+
+            if (!asignacionId) {
+                return alert("Seleccione primero una carga académica.");
+            }
+
+            actualizarEncabezadoHoja();
+            sincronizarEvaluacionHoja();
+
+            const payload = {
+                asignacion_curso_id: asignacionId,
+                bloque: String(bloqueVal),
+                lapso: lapsoTexto,
+                eval_puntos: evalPts,
+                eval_fecha: evalFecha,
+                eval_desc: evalDesc,
+                updated_at: new Date().toISOString()
+            };
+
+            const { error } = await supabaseClient
+                .from('zonogramas_config')
+                .upsert([payload], { onConflict: 'asignacion_curso_id,bloque' });
+
+            if (error) {
+                console.error("Error guardando zonogramas_config en Supabase:", error);
+                if (estado) estado.innerText = `Error al guardar en Supabase: ${error.message}`;
+                return alert("No se pudo guardar en Supabase: " + error.message);
+            }
+
+            if (estado) estado.innerText = "Lapso y evaluación del bloque guardados en Supabase.";
         }
 
         async function cambiarFiltroZonograma() {
@@ -319,8 +475,21 @@
             const asignacionId = document.getElementById('selectAsignacion').value;
             const bloqueVal = parseInt(document.getElementById('selectBloque').value, 10);
             const textoBloque = document.getElementById('selectBloque').selectedOptions[0]?.text || '';
+            const lapsoTexto = (document.getElementById('txtLapsoBloque')?.value || '').trim();
 
-            document.getElementById('lblTituloBloque').innerText = `ZONOGRAMA DE ACTIVIDADES — ${textoBloque.toUpperCase()}`;
+            const sufijoLapso = lapsoTexto ? ` (${lapsoTexto.toUpperCase()})` : '';
+            document.getElementById('lblTituloBloque').innerText = `ZONOGRAMA DE ACTIVIDADES — ${textoBloque.toUpperCase()}${sufijoLapso}`;
+
+            const lblLapsoHoja = document.getElementById('lblLapsoHoja');
+            if (lblLapsoHoja) {
+                if (lapsoTexto) {
+                    lblLapsoHoja.innerText = `LAPSO: ${lapsoTexto.toUpperCase()}`;
+                    lblLapsoHoja.classList.remove('hidden');
+                } else {
+                    lblLapsoHoja.innerText = '';
+                    lblLapsoHoja.classList.add('hidden');
+                }
+            }
 
             const asignacion = asignacionesCargadas.find(a => String(a.id) === String(asignacionId));
             document.getElementById('docNombre').innerText = asignacion?.perfiles_usuarios?.nombre_completo || '---';
@@ -337,11 +506,14 @@
         }
 
         async function cargarActividadesZonograma() {
-            const { asignacionId, bloqueVal } = actualizarEncabezadoHoja();
+            const asignacionId = document.getElementById('selectAsignacion').value;
+            const bloqueVal = parseInt(document.getElementById('selectBloque').value, 10);
             const tbody = document.getElementById('tablaZonogramaBody');
 
             if (!asignacionId) {
                 actividadesCargadas = [];
+                sumaZonaActual = 0;
+                await cargarConfigBloque('', bloqueVal);
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="6" class="border border-slate-800 p-4 text-center text-slate-500">
@@ -351,6 +523,9 @@
                 actualizarTotales(0);
                 return;
             }
+
+            await cargarConfigBloque(asignacionId, bloqueVal);
+            actualizarEncabezadoHoja();
 
             tbody.innerHTML = `
                 <tr>
@@ -369,6 +544,7 @@
             if (error) {
                 console.error(error);
                 actividadesCargadas = [];
+                sumaZonaActual = 0;
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="6" class="border border-slate-800 p-4 text-center text-red-600">
@@ -382,10 +558,11 @@
             actividadesCargadas = data || [];
 
             if (actividadesCargadas.length === 0) {
+                sumaZonaActual = 0;
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="6" class="border border-slate-800 p-4 text-center text-slate-400">
-                            Aún no hay actividades registradas para este bloque.
+                            Aún no hay actividades de zona registradas para este bloque.
                         </td>
                     </tr>`;
                 actualizarTotales(0);
@@ -447,6 +624,7 @@
                 tbody.appendChild(tr);
             });
 
+            sumaZonaActual = sumaPuntos;
             actualizarTotales(sumaPuntos);
             if (!actividadEditandoId) {
                 document.getElementById('actNumeral').value = siguienteNumeralSugerido();
@@ -475,7 +653,7 @@
 
         function cancelarEdicion(limpiarCampos = true) {
             actividadEditandoId = null;
-            document.getElementById('tituloFormularioAct').innerText = 'Agregar Actividad al Zonograma';
+            document.getElementById('tituloFormularioAct').innerText = 'Agregar Actividad de Zona al Zonograma';
             document.getElementById('badgeEdicion').classList.add('hidden');
             document.getElementById('btnGuardarAct').innerText = '+ Agregar Actividad al Zonograma';
             document.getElementById('btnGuardarAct').className = 'flex-1 bg-indigo-900 hover:bg-indigo-800 text-white text-xs py-3 rounded-lg font-bold transition shadow';
@@ -490,16 +668,21 @@
             }
         }
 
-        function actualizarTotales(sumaPuntos) {
-            const totalFormateado = Number(sumaPuntos.toFixed(2));
-            document.getElementById('celdaTotalPuntos').innerText = `${totalFormateado} puntos`;
+        function actualizarTotales(sumaZona) {
+            sumaZonaActual = sumaZona;
+            const evalPts = parseFloat(document.getElementById('txtEvalPuntos')?.value) || 0;
+            const totalGeneral = Number((sumaZona + evalPts).toFixed(2));
+            const zonaFormateada = Number(sumaZona.toFixed(2));
+            const evalFormateada = Number(evalPts.toFixed(2));
+
+            document.getElementById('celdaTotalPuntos').innerText = `${totalGeneral} puntos`;
 
             const badge = document.getElementById('resumenPuntos');
-            badge.innerText = `Total acumulado: ${totalFormateado} / 100 puntos`;
+            badge.innerText = `Zona: ${zonaFormateada} pts + Evaluación: ${evalFormateada} pts = Total: ${totalGeneral} / 100 pts`;
 
-            if (totalFormateado === 100) {
+            if (totalGeneral === 100) {
                 badge.className = 'font-bold px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-800';
-            } else if (totalFormateado > 100) {
+            } else if (totalGeneral > 100) {
                 badge.className = 'font-bold px-3 py-1.5 rounded-lg bg-red-100 text-red-800';
             } else {
                 badge.className = 'font-bold px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800';
