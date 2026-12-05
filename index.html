@@ -82,12 +82,9 @@
             if (perfil.rol === 'admin' || perfil.rol === 'director') {
                 window.location.href = 'admin/dashboard.html';
             } else if (perfil.rol === 'docente') {
-                // Redirección corregida al nuevo panel del docente
-                window.location.href = 'docente/dashboard.html';
+                window.location.href = 'docente/zonograma.html';
             } else {
                 alert("Rol no reconocido en el sistema.");
-                btnLogin.innerText = "Ingresar al Sistema";
-                btnLogin.disabled = false;
             }
         }
     </script>
