@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cursos por Grado - Beth Shalom / Maya Tikal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- BARRA DE NAVEGACIÓN SUPERIOR -->
+    <header class="bg-indigo-900 text-white shadow-md p-4">
+        <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <img src="../assets/BS_Logo_3D.png" alt="Logo" class="w-10 h-10 object-contain">
+                <div>
+                    <h1 class="text-base font-bold">Liceo Cristiano "Beth Shalom" / Maya Tikal</h1>
+                    <p class="text-xs text-indigo-200">Malla Curricular: Asignación de Cursos por Grado</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm">
+                <a href="asignacion-docente.html" class="bg-purple-700 hover:bg-purple-800 text-white text-xs px-3 py-1.5 rounded shadow transition font-bold">
+                    👨‍🏫 Carga Docente
+                </a>
+                <a href="dashboard.html" class="bg-indigo-800 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded shadow transition font-bold">
+                    🏠 Volver al Dashboard
+                </a>
+                <button onclick="cerrarSesion()" class="bg-red-600 hover:bg-red-700 text-white text-xs px-3 py-1.5 rounded shadow transition font-bold">
+                    🔒 Cerrar Sesión
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="max-w-6xl mx-auto p-6 w-full flex-1 space-y-6">
+
+        <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+                <h2 class="text-2xl font-extrabold text-slate-800">Cursos Asignados por Grado</h2>
+                <p class="text-xs text-slate-500">Define qué asignaturas corresponden a cada grado para la libreta de calificaciones y control académico.</p>
+            </div>
+            <span id="userInfo" class="text-xs font-semibold bg-white px-3 py-1.5 rounded-lg border shadow-sm">Cargando usuario...</span>
+        </div>
+
+        <!-- SELECCIÓN DE GRADO -->
+        <section class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end bg-slate-50 p-4 rounded-xl border">
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">1. Seleccione el Grado</label>
+                    <select id="selectGrado" onchange="cargarMallaGrado()" class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none bg-white focus:ring-2 focus:ring-indigo-500">
+                        <option value="">Cargando grados...</option>
+                    </select>
+                </div>
+                <div class="text-xs text-slate-600 bg-white p-2.5 rounded-lg border">
+                    <span class="font-bold text-indigo-900">Cursos en el grado:</span>
+                    <span id="contadorCursosGrado" class="font-extrabold text-slate-900 ml-1">0</span>
+                </div>
+            </div>
+
+            <!-- AGREGAR CURSOS AL GRADO SELECCIONADO -->
+            <div class="space-y-4 bg-indigo-50/50 p-4 rounded-xl border border-indigo-100">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <h3 class="font-bold text-indigo-900 text-sm uppercase">2. Agregar Cursos al Grado Seleccionado</h3>
+                    <span class="text-[11px] text-slate-500">Marca uno o varios cursos disponibles y haz clic en agregar</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-center">
+                    <div class="md:col-span-2">
+                        <input type="text" id="filtroCursosDisponibles" oninput="renderizarCursosDisponibles()" placeholder="Filtrar curso disponible por nombre..." class="w-full border border-slate-300 p-2.5 text-sm rounded-lg outline-none bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Orden Inicial</label>
+                        <input type="number" id="inputOrdenInicial" min="1" value="1" class="w-full border border-slate-300 p-2 text-sm rounded-lg outline-none bg-white">
+                    </div>
+                    <div class="md:pt-4">
+                        <button type="button" onclick="agregarCursosSeleccionados()" id="btnAgregarCursos" class="w-full bg-indigo-900 hover:bg-indigo-800 text-white text-xs py-3 px-4 rounded-lg font-bold transition shadow">
+                            + Agregar al Grado
+                        </button>
+                    </div>
+                </div>
+
+                <div id="contenedorCursosDisponibles" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-60 overflow-y-auto p-2 bg-white rounded-xl border">
+                    <p class="text-xs text-slate-400 p-2 col-span-full text-center">Seleccione un grado para ver las asignaturas disponibles.</p>
+                </div>
+            </div>
+
+            <!-- LISTADO DE CURSOS ACTUALES DEL GRADO -->
+            <div class="space-y-2">
+                <div class="flex justify-between items-center">
+                    <p class="text-xs font-bold text-slate-600 uppercase">3. Malla Curricular Actual del Grado:</p>
+                    <span id="estadoMalla" class="text-xs text-slate-500"></span>
+                </div>
+                <div class="overflow-x-auto border rounded-xl">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-100 border-b text-xs uppercase text-slate-600">
+                            <tr>
+                                <th class="p-3 w-24 text-center">Orden</th>
+                                <th class="p-3">Asignatura / Curso</th>
+                                <th class="p-3 text-center w-36">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaMallaGrado">
+                            <tr>
+                                <td colspan="3" class="p-4 text-center text-slate-400">Seleccione un grado para consultar sus cursos.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <script src="../js/supabase-client.js"></script>
+    <script src="../js/auth-guard.js"></script>
+    <script>
+        let gradosCache = [];
+        let asignaturasCache = [];
+        let mallaActual = [];
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            const perfil = await verificarAccesoPorRol(['admin', 'director']);
+            if (perfil) {
+                document.getElementById('userInfo').innerText = `Usuario: ${perfil.nombre_completo || perfil.rol}`;
+                await cargarCatalogos();
+            }
+        });
+
+        async function cerrarSesion() {
+            await supabaseClient.auth.signOut();
+            window.location.href = '../index.html';
+        }
+
+        function escapeHTML(valor) {
+            return String(valor ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        async function cargarCatalogos() {
+            const [{ data: grados, error: errG }, { data: asignaturas, error: errA }] = await Promise.all([
+                supabaseClient.from('grados').select('id, nombre_grado').order('nombre_grado'),
+                supabaseClient.from('asignaturas').select('id, nombre_asignatura').order('nombre_asignatura')
+            ]);
+
+            if (errG) console.error(errG);
+            if (errA) console.error(errA);
+
+            gradosCache = grados || [];
+            asignaturasCache = asignaturas || [];
+
+            const selGrado = document.getElementById('selectGrado');
+            selGrado.innerHTML = gradosCache.length > 0
+                ? '<option value="">Seleccione un grado...</option>' +
+                  gradosCache.map(g => `<option value="${escapeHTML(g.id)}">${escapeHTML(g.nombre_grado)}</option>`).join('')
+                : '<option value="">No hay grados registrados</option>';
+
+            renderizarCursosDisponibles();
+        }
+
+        async function cargarMallaGrado() {
+            const gradoId = document.getElementById('selectGrado').value;
+            const tbody = document.getElementById('tablaMallaGrado');
+            const estado = document.getElementById('estadoMalla');
+            const contador = document.getElementById('contadorCursosGrado');
+
+            if (!gradoId) {
+                mallaActual = [];
+                contador.innerText = '0';
+                estado.innerText = '';
+                tbody.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-slate-400">Seleccione un grado para consultar sus cursos.</td></tr>`;
+                renderizarCursosDisponibles();
+                return;
+            }
+
+            tbody.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-slate-400">Cargando cursos del grado...</td></tr>`;
+
+            const { data, error } = await supabaseClient
+                .from('grado_asignaturas')
+                .select(`
+                    id,
+                    grado_id,
+                    asignatura_id,
+                    orden,
+                    asignaturas(id, nombre_asignatura)
+                `)
+                .eq('grado_id', gradoId)
+                .order('orden', { ascending: true });
+
+            if (error) {
+                console.error(error);
+                tbody.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-red-500">Error al cargar la malla: ${escapeHTML(error.message)}</td></tr>`;
+                return;
+            }
+
+            mallaActual = (data || []).sort((a, b) => {
+                if ((a.orden ?? 0) !== (b.orden ?? 0)) return (a.orden ?? 0) - (b.orden ?? 0);
+                return String(a.asignaturas?.nombre_asignatura || '').localeCompare(String(b.asignaturas?.nombre_asignatura || ''));
+            });
+
+            contador.innerText = String(mallaActual.length);
+            estado.innerText = `${mallaActual.length} curso(s) asignado(s)`;
+
+            const maxOrden = mallaActual.reduce((max, item) => Math.max(max, parseInt(item.orden, 10) || 0), 0);
+            document.getElementById('inputOrdenInicial').value = String(maxOrden + 1);
+
+            renderizarTablaMalla();
+            renderizarCursosDisponibles();
+        }
+
+        function renderizarCursosDisponibles() {
+            const gradoId = document.getElementById('selectGrado').value;
+            const contenedor = document.getElementById('contenedorCursosDisponibles');
+            const filtro = (document.getElementById('filtroCursosDisponibles').value || '').trim().toLowerCase();
+
+            if (!gradoId) {
+                contenedor.innerHTML = `<p class="text-xs text-slate-400 p-2 col-span-full text-center">Seleccione un grado para ver las asignaturas disponibles.</p>`;
+                return;
+            }
+
+            const asignadasIds = new Set(mallaActual.map(m => String(m.asignatura_id)));
+            const disponibles = asignaturasCache.filter(asig => {
+                if (asignadasIds.has(String(asig.id))) return false;
+                if (filtro && !String(asig.nombre_asignatura || '').toLowerCase().includes(filtro)) return false;
+                return true;
+            });
+
+            if (!disponibles.length) {
+                contenedor.innerHTML = `<p class="text-xs text-slate-500 p-2 col-span-full text-center">No hay más asignaturas disponibles para agregar con ese filtro.</p>`;
+                return;
+            }
+
+            contenedor.innerHTML = disponibles.map(asig => `
+                <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 hover:bg-indigo-50 cursor-pointer text-xs font-semibold text-slate-700">
+                    <input type="checkbox" value="${escapeHTML(asig.id)}" class="chk-curso-disp rounded text-indigo-900 focus:ring-indigo-500">
+                    <span class="truncate">${escapeHTML(asig.nombre_asignatura)}</span>
+                </label>
+            `).join('');
+        }
+
+        function renderizarTablaMalla() {
+            const tbody = document.getElementById('tablaMallaGrado');
+
+            if (!mallaActual.length) {
+                tbody.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-slate-400">Este grado aún no tiene cursos asignados en su malla.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            mallaActual.forEach((item, idx) => {
+                const nombreAsig = item.asignaturas?.nombre_asignatura || 'Asignatura';
+                const ordenActual = item.orden ?? (idx + 1);
+
+                const tr = document.createElement('tr');
+                tr.className = 'border-b hover:bg-slate-50';
+
+                tr.innerHTML = `
+                    <td class="p-3 text-center">
+                        <input type="number" min="1" value="${escapeHTML(ordenActual)}" id="orden_${escapeHTML(item.id)}"
+                            class="w-20 border border-slate-300 p-1.5 text-xs font-bold text-center rounded-lg outline-none focus:ring-2 focus:ring-indigo-500">
+                    </td>
+                    <td class="p-3 font-semibold text-slate-800">${escapeHTML(nombreAsig)}</td>
+                    <td class="p-3 text-center whitespace-nowrap space-x-1"></td>
+                `;
+
+                const tdAcc = tr.lastElementChild;
+
+                const btnOrden = document.createElement('button');
+                btnOrden.type = 'button';
+                btnOrden.className = 'bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-2.5 py-1.5 rounded font-bold transition';
+                btnOrden.textContent = '💾 Orden';
+                btnOrden.title = 'Guardar orden del curso';
+                btnOrden.addEventListener('click', () => actualizarOrdenCurso(item.id));
+
+                const btnQuitar = document.createElement('button');
+                btnQuitar.type = 'button';
+                btnQuitar.className = 'bg-red-600 hover:bg-red-700 text-white text-xs px-2.5 py-1.5 rounded font-bold transition';
+                btnQuitar.textContent = '🗑️ Quitar';
+                btnQuitar.title = 'Quitar curso de este grado';
+                btnQuitar.addEventListener('click', () => quitarCursoDelGrado(item.id, nombreAsig));
+
+                tdAcc.append(btnOrden, btnQuitar);
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function agregarCursosSeleccionados() {
+            const gradoId = document.getElementById('selectGrado').value;
+            if (!gradoId) return alert("Seleccione primero un grado.");
+
+            const checks = Array.from(document.querySelectorAll('.chk-curso-disp:checked'));
+            if (!checks.length) return alert("Marque al menos una asignatura disponible para agregar al grado.");
+
+            let ordenBase = parseInt(document.getElementById('inputOrdenInicial').value, 10);
+            if (isNaN(ordenBase) || ordenBase < 1) ordenBase = 1;
+
+            const filas = checks.map((chk, idx) => ({
+                grado_id: gradoId,
+                asignatura_id: chk.value,
+                orden: ordenBase + idx
+            }));
+
+            const btn = document.getElementById('btnAgregarCursos');
+            btn.disabled = true;
+            btn.innerText = "Guardando...";
+
+            const { error } = await supabaseClient
+                .from('grado_asignaturas')
+                .upsert(filas, { onConflict: 'grado_id,asignatura_id' });
+
+            btn.disabled = false;
+            btn.innerText = "+ Agregar al Grado";
+
+            if (error) {
+                console.error(error);
+                return alert("Error al asignar cursos al grado: " + error.message);
+            }
+
+            document.getElementById('filtroCursosDisponibles').value = '';
+            await cargarMallaGrado();
+        }
+
+        async function actualizarOrdenCurso(idMalla) {
+            const inputOrden = document.getElementById(`orden_${idMalla}`);
+            const nuevoOrden = parseInt(inputOrden?.value, 10);
+            if (isNaN(nuevoOrden) || nuevoOrden < 1) {
+                return alert("Ingrese un número de orden válido (1 o mayor).");
+            }
+
+            const { error } = await supabaseClient
+                .from('grado_asignaturas')
+                .update({ orden: nuevoOrden })
+                .eq('id', idMalla);
+
+            if (error) {
+                console.error(error);
+                return alert("Error al actualizar el orden: " + error.message);
+            }
+
+            await cargarMallaGrado();
+        }
+
+        async function quitarCursoDelGrado(idMalla, nombreCurso) {
+            if (!confirm(`¿Quitar "${nombreCurso}" de la malla de este grado?`)) return;
+
+            const { error } = await supabaseClient
+                .from('grado_asignaturas')
+                .delete()
+                .eq('id', idMalla);
+
+            if (error) {
+                console.error(error);
+                return alert("Error al quitar el curso: " + error.message);
+            }
+
+            await cargarMallaGrado();
+        }
+    </script>
+</body>
+</html>
