@@ -99,6 +99,10 @@
                 </div>
             </div>
 
+            <div id="avisoSoloLecturaZono" class="hidden bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold px-3.5 py-2.5 rounded-xl">
+                👁️ Modo consulta e impresión (solo lectura): los roles administrativos pueden revisar y exportar a PDF sin modificar el zonograma del docente.
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Carga Académica (Docente / Grado / Asignatura)</label>
@@ -235,7 +239,7 @@
                             <th class="border border-slate-800 p-2 w-[38%] text-left">Descripción de la actividad</th>
                             <th class="border border-slate-800 p-2 w-[19%] text-left">Fecha de entrega</th>
                             <th class="border border-slate-800 p-2 w-[15%] text-center">Punteo asignado</th>
-                            <th class="border border-slate-800 p-2 w-20 text-center no-print">Acción</th>
+                            <th id="thAccionZonograma" class="border border-slate-800 p-2 w-20 text-center no-print">Acción</th>
                         </tr>
                     </thead>
                     <tbody id="tablaZonogramaBody">
@@ -252,14 +256,14 @@
                             <td id="hojaEvalDesc" class="border border-slate-800 p-2">Evaluación final del bloque</td>
                             <td id="hojaEvalFecha" class="border border-slate-800 p-2">---</td>
                             <td id="hojaEvalPuntos" class="border border-slate-800 p-2 text-center font-extrabold">0 pts</td>
-                            <td class="border border-slate-800 p-2 no-print"></td>
+                            <td id="tdEvalAccionVacio" class="border border-slate-800 p-2 no-print"></td>
                         </tr>
                     </tbody>
                     <tfoot>
                         <tr class="bg-slate-100 font-extrabold text-slate-900">
                             <td colspan="4" class="border border-slate-800 p-2 text-right uppercase">TOTAL ZONA + EVALUACIÓN</td>
                             <td id="celdaTotalPuntos" class="border border-slate-800 p-2 text-center">0 puntos</td>
-                            <td class="border border-slate-800 p-2 no-print"></td>
+                            <td id="tdTotalAccionVacio" class="border border-slate-800 p-2 no-print"></td>
                         </tr>
                     </tfoot>
                 </table>
@@ -300,6 +304,25 @@
         let actividadEditandoId = null;
         let sumaZonaActual = 0;
 
+        function esSoloLectura() {
+            return usuarioActual?.rol === 'admin' || usuarioActual?.rol === 'director';
+        }
+
+        function aplicarModoSoloLectura() {
+            const soloLectura = esSoloLectura();
+            document.getElementById('avisoSoloLecturaZono')?.classList.toggle('hidden', !soloLectura);
+            document.getElementById('btnGuardarConfigBloque')?.classList.toggle('hidden', soloLectura);
+            document.getElementById('seccionFormularioActividad')?.classList.toggle('hidden', soloLectura);
+            document.getElementById('thAccionZonograma')?.classList.toggle('hidden', soloLectura);
+            document.getElementById('tdEvalAccionVacio')?.classList.toggle('hidden', soloLectura);
+            document.getElementById('tdTotalAccionVacio')?.classList.toggle('hidden', soloLectura);
+
+            ['txtLapsoBloque', 'txtEvalPuntos', 'txtEvalFecha', 'txtEvalDesc'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.disabled = soloLectura;
+            });
+        }
+
         document.addEventListener("DOMContentLoaded", async () => {
             const perfil = await verificarAccesoPorRol(['docente', 'admin', 'director']);
             if (!perfil) return;
@@ -311,6 +334,7 @@
                 document.getElementById('btnVolverAdmin').classList.remove('hidden');
             }
 
+            aplicarModoSoloLectura();
             await cargarAsignaciones();
         });
 
@@ -380,6 +404,8 @@
         }
 
         async function guardarConfigBloque() {
+            if (esSoloLectura()) return;
+
             const asignacionId = document.getElementById('selectAsignacion').value;
             const bloqueVal = parseInt(document.getElementById('selectBloque').value, 10);
             const lapsoTexto = document.getElementById('txtLapsoBloque').value.trim();
@@ -509,6 +535,8 @@
             const asignacionId = document.getElementById('selectAsignacion').value;
             const bloqueVal = parseInt(document.getElementById('selectBloque').value, 10);
             const tbody = document.getElementById('tablaZonogramaBody');
+            const soloLectura = esSoloLectura();
+            const colsVacios = soloLectura ? 5 : 6;
 
             if (!asignacionId) {
                 actividadesCargadas = [];
@@ -516,7 +544,7 @@
                 await cargarConfigBloque('', bloqueVal);
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="6" class="border border-slate-800 p-4 text-center text-slate-500">
+                        <td colspan="${colsVacios}" class="border border-slate-800 p-4 text-center text-slate-500">
                             Seleccione una carga académica para ver o registrar actividades.
                         </td>
                     </tr>`;
@@ -529,7 +557,7 @@
 
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="6" class="border border-slate-800 p-4 text-center text-slate-400">
+                    <td colspan="${colsVacios}" class="border border-slate-800 p-4 text-center text-slate-400">
                         Cargando actividades...
                     </td>
                 </tr>`;
@@ -547,7 +575,7 @@
                 sumaZonaActual = 0;
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="6" class="border border-slate-800 p-4 text-center text-red-600">
+                        <td colspan="${colsVacios}" class="border border-slate-800 p-4 text-center text-red-600">
                             Error al consultar actividades del zonograma.
                         </td>
                     </tr>`;
@@ -561,12 +589,12 @@
                 sumaZonaActual = 0;
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="6" class="border border-slate-800 p-4 text-center text-slate-400">
+                        <td colspan="${colsVacios}" class="border border-slate-800 p-4 text-center text-slate-400">
                             Aún no hay actividades de zona registradas para este bloque.
                         </td>
                     </tr>`;
                 actualizarTotales(0);
-                if (!actividadEditandoId) {
+                if (!actividadEditandoId && !soloLectura) {
                     document.getElementById('actNumeral').value = 1;
                 }
                 return;
@@ -602,36 +630,43 @@
                 tdPts.className = 'border border-slate-800 p-2 text-center font-bold';
                 tdPts.textContent = `${pts} pts`;
 
-                const tdAccion = document.createElement('td');
-                tdAccion.className = 'border border-slate-800 p-2 text-center no-print whitespace-nowrap space-x-1';
+                tr.append(tdNum, tdNombre, tdDesc, tdFecha, tdPts);
 
-                const btnEdit = document.createElement('button');
-                btnEdit.type = 'button';
-                btnEdit.className = 'bg-amber-500 hover:bg-amber-600 text-white text-xs px-2 py-1 rounded font-bold';
-                btnEdit.textContent = '✏️';
-                btnEdit.title = 'Editar actividad';
-                btnEdit.addEventListener('click', () => iniciarEdicionActividad(act.id));
+                if (!soloLectura) {
+                    const tdAccion = document.createElement('td');
+                    tdAccion.className = 'border border-slate-800 p-2 text-center no-print whitespace-nowrap space-x-1';
 
-                const btnDel = document.createElement('button');
-                btnDel.type = 'button';
-                btnDel.className = 'bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 rounded font-bold';
-                btnDel.textContent = '🗑️';
-                btnDel.title = 'Eliminar actividad';
-                btnDel.addEventListener('click', () => eliminarActividad(act.id));
+                    const btnEdit = document.createElement('button');
+                    btnEdit.type = 'button';
+                    btnEdit.className = 'bg-amber-500 hover:bg-amber-600 text-white text-xs px-2 py-1 rounded font-bold';
+                    btnEdit.textContent = '✏️';
+                    btnEdit.title = 'Editar actividad';
+                    btnEdit.addEventListener('click', () => iniciarEdicionActividad(act.id));
 
-                tdAccion.append(btnEdit, btnDel);
-                tr.append(tdNum, tdNombre, tdDesc, tdFecha, tdPts, tdAccion);
+                    const btnDel = document.createElement('button');
+                    btnDel.type = 'button';
+                    btnDel.className = 'bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 rounded font-bold';
+                    btnDel.textContent = '🗑️';
+                    btnDel.title = 'Eliminar actividad';
+                    btnDel.addEventListener('click', () => eliminarActividad(act.id));
+
+                    tdAccion.append(btnEdit, btnDel);
+                    tr.append(tdAccion);
+                }
+
                 tbody.appendChild(tr);
             });
 
             sumaZonaActual = sumaPuntos;
             actualizarTotales(sumaPuntos);
-            if (!actividadEditandoId) {
+            if (!actividadEditandoId && !soloLectura) {
                 document.getElementById('actNumeral').value = siguienteNumeralSugerido();
             }
         }
 
         function iniciarEdicionActividad(id) {
+            if (esSoloLectura()) return;
+
             const act = actividadesCargadas.find(item => String(item.id) === String(id));
             if (!act) return;
 
@@ -659,7 +694,7 @@
             document.getElementById('btnGuardarAct').className = 'flex-1 bg-indigo-900 hover:bg-indigo-800 text-white text-xs py-3 rounded-lg font-bold transition shadow';
             document.getElementById('btnCancelarEdicion').classList.add('hidden');
 
-            if (limpiarCampos) {
+            if (limpiarCampos && !esSoloLectura()) {
                 document.getElementById('actNombre').value = '';
                 document.getElementById('actDescripcion').value = '';
                 document.getElementById('actFecha').value = '';
@@ -690,6 +725,8 @@
         }
 
         async function guardarActividad() {
+            if (esSoloLectura()) return;
+
             const asignacionId = document.getElementById('selectAsignacion').value;
             const bloqueVal = parseInt(document.getElementById('selectBloque').value, 10);
             const numeral = parseInt(document.getElementById('actNumeral').value, 10);
@@ -750,6 +787,7 @@
         }
 
         async function eliminarActividad(id) {
+            if (esSoloLectura()) return;
             if (!confirm("¿Desea eliminar esta actividad del zonograma?")) return;
 
             const { error } = await supabaseClient

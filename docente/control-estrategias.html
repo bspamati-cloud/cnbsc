@@ -152,6 +152,9 @@
                 <a id="btnVolverZonograma" href="zonograma.html" class="bg-indigo-800 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded shadow transition font-bold">
                     📋 Ir al Zonograma
                 </a>
+                <a id="btnVolverAdmin" href="../admin/dashboard.html" class="hidden bg-emerald-700 hover:bg-emerald-600 text-white text-xs px-3 py-1.5 rounded shadow transition font-bold">
+                    🏠 Dashboard Admin
+                </a>
                 <button onclick="cerrarSesion()" class="bg-red-600 hover:bg-red-700 text-white text-xs px-3 py-1.5 rounded shadow transition font-bold">
                     🔒 Cerrar Sesión
                 </button>
@@ -174,6 +177,10 @@
                         🖨️ Imprimir / Guardar PDF
                     </button>
                 </div>
+            </div>
+
+            <div id="avisoSoloLecturaNotas" class="hidden bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold px-3.5 py-2.5 rounded-xl">
+                👁️ Modo consulta e impresión (solo lectura): los roles administrativos pueden revisar y exportar a PDF sin modificar calificaciones ni mejoramientos.
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
@@ -300,6 +307,16 @@
         let mapaMejoramientos = {};
         let maxEvaluacionBloque = 0;
 
+        function esSoloLectura() {
+            return usuarioActual?.rol === 'admin' || usuarioActual?.rol === 'director';
+        }
+
+        function aplicarModoSoloLectura() {
+            const soloLectura = esSoloLectura();
+            document.getElementById('avisoSoloLecturaNotas')?.classList.toggle('hidden', !soloLectura);
+            document.getElementById('btnGuardarTodasNotas')?.classList.toggle('hidden', soloLectura);
+        }
+
         document.addEventListener("DOMContentLoaded", async () => {
             const perfil = await verificarAccesoPorRol(['docente', 'admin', 'director']);
             if (!perfil) return;
@@ -307,6 +324,11 @@
             usuarioActual = perfil;
             document.getElementById('userInfo').innerText = `${perfil.nombre_completo || 'Usuario'} (${perfil.rol})`;
 
+            if (perfil.rol === 'admin' || perfil.rol === 'director') {
+                document.getElementById('btnVolverAdmin').classList.remove('hidden');
+            }
+
+            aplicarModoSoloLectura();
             await cargarAsignaciones();
         });
 
@@ -438,6 +460,8 @@
         }
 
         function alCambiarConfigAM(actividadId) {
+            if (esSoloLectura()) return;
+
             const act = actividadesZonograma.find(a => String(a.id) === String(actividadId));
             if (!act) return;
 
@@ -688,6 +712,10 @@
 
         function renderizarFilasEstudiantes() {
             const tbody = document.getElementById('tbodyControlNotas');
+            const soloLectura = esSoloLectura();
+            const attrSoloLectura = soloLectura ? ' disabled' : '';
+            const claseSoloLectura = soloLectura ? ' cursor-default' : '';
+
             if (!listaEstudiantes.length) {
                 tbody.innerHTML = `
                     <tr>
@@ -730,15 +758,15 @@
 
                     celdasNotas += `
                         <td class="border border-slate-800 p-0 text-center bg-indigo-50/30 celda-nota">
-                            <input type="number" inputmode="decimal" step="0.5" min="0" max="${maxAI}" value="${valAI}" 
+                            <input type="number" inputmode="decimal" step="0.5" min="0" max="${maxAI}" value="${valAI}"${attrSoloLectura}
                                 oninput="recalcularFila('${est.id}')" onchange="recalcularFila('${est.id}')" id="ai_${est.id}_${act.id}" 
-                                class="no-spinner screen-only-input w-full py-1 px-0.5 text-[11px] font-medium text-center outline-none focus:bg-yellow-100">
+                                class="no-spinner screen-only-input w-full py-1 px-0.5 text-[11px] font-medium text-center outline-none focus:bg-yellow-100${claseSoloLectura}">
                             <span class="print-only-val text-center">${escapeHTML(valAI)}</span>
                         </td>
                         <td class="border border-slate-800 p-0 text-center bg-amber-50/30 celda-nota">
-                            <input type="number" inputmode="decimal" step="0.5" min="0" max="${maxAM}" value="${valAM}" 
+                            <input type="number" inputmode="decimal" step="0.5" min="0" max="${maxAM}" value="${valAM}"${attrSoloLectura}
                                 oninput="recalcularFila('${est.id}')" onchange="recalcularFila('${est.id}')" id="am_${est.id}_${act.id}" 
-                                class="no-spinner screen-only-input w-full py-1 px-0.5 text-[11px] font-medium text-center outline-none focus:bg-yellow-100">
+                                class="no-spinner screen-only-input w-full py-1 px-0.5 text-[11px] font-medium text-center outline-none focus:bg-yellow-100${claseSoloLectura}">
                             <span class="print-only-val text-center">${escapeHTML(valAM)}</span>
                         </td>`;
                 });
@@ -753,9 +781,9 @@
                 const tdZona = `<td id="zona_${est.id}" class="border border-slate-800 p-1 text-center font-bold bg-slate-100">${Number(sumaZona.toFixed(2))}</td>`;
                 const tdEval = `
                     <td class="border border-slate-800 p-0 text-center">
-                        <input type="number" inputmode="decimal" step="0.5" min="0" max="${maxEvaluacionBloque}" value="${valEval}" 
+                        <input type="number" inputmode="decimal" step="0.5" min="0" max="${maxEvaluacionBloque}" value="${valEval}"${attrSoloLectura}
                             oninput="recalcularFila('${est.id}')" onchange="recalcularFila('${est.id}')" id="eval_${est.id}" 
-                            class="no-spinner screen-only-input w-full py-1 px-0.5 text-[11px] font-bold text-center outline-none focus:bg-yellow-100">
+                            class="no-spinner screen-only-input w-full py-1 px-0.5 text-[11px] font-bold text-center outline-none focus:bg-yellow-100${claseSoloLectura}">
                         <span class="print-only-val text-center font-bold">${escapeHTML(valEval)}</span>
                     </td>`;
                 const tdFinal = `<td id="final_${est.id}" class="border border-slate-800 p-1 text-center font-extrabold text-indigo-950 bg-slate-200">${Number(notaFinal.toFixed(2))}</td>`;
@@ -796,11 +824,15 @@
 
         function renderizarTablaDetalleActividades() {
             const tbody = document.getElementById('tbodyDetalleActividades');
+            const soloLectura = esSoloLectura();
+            const attrSoloLectura = soloLectura ? ' disabled' : '';
+            const claseSoloLectura = soloLectura ? ' cursor-default' : '';
+
             if (!actividadesZonograma.length) {
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="5" class="border border-slate-800 p-3 text-center text-slate-400">
-                            No hay actividades de zona registradas en el Zonograma para este bloque.
+                            No hay detalle de actividades cargado.
                         </td>
                     </tr>`;
                 return;
@@ -828,21 +860,21 @@
                         <td class="border border-slate-800 p-1 col-no-det text-center font-bold">${contador++}</td>
                         <td class="border border-slate-800 p-1 font-semibold text-slate-700">Actividad de Mejoramiento</td>
                         <td class="border border-slate-800 p-0.5">
-                            <input type="text" value="${escapeHTML(detAM)}" placeholder="Nombre / pequeño detalle..."
+                            <input type="text" value="${escapeHTML(detAM)}" placeholder="Nombre / pequeño detalle..."${attrSoloLectura}
                                 id="am_det_${act.id}" oninput="alCambiarConfigAM('${act.id}')"
-                                class="screen-only-input w-full px-1 py-1 text-[11px] text-slate-900 bg-transparent outline-none focus:bg-yellow-100">
+                                class="screen-only-input w-full px-1 py-1 text-[11px] text-slate-900 bg-transparent outline-none focus:bg-yellow-100${claseSoloLectura}">
                             <span class="print-only-val text-left">${escapeHTML(detAM)}</span>
                         </td>
                         <td class="border border-slate-800 p-0.5">
-                            <input type="text" value="${escapeHTML(fecAM)}" placeholder="Fecha..."
+                            <input type="text" value="${escapeHTML(fecAM)}" placeholder="Fecha..."${attrSoloLectura}
                                 id="am_fec_${act.id}" oninput="alCambiarConfigAM('${act.id}')"
-                                class="screen-only-input w-full px-1 py-1 text-[11px] text-slate-900 bg-transparent outline-none focus:bg-yellow-100">
+                                class="screen-only-input w-full px-1 py-1 text-[11px] text-slate-900 bg-transparent outline-none focus:bg-yellow-100${claseSoloLectura}">
                             <span class="print-only-val text-left">${escapeHTML(fecAM)}</span>
                         </td>
                         <td class="border border-slate-800 p-0.5 text-center">
-                            <input type="number" inputmode="decimal" step="0.5" min="0" max="${maxPts}" value="${escapeHTML(ptsAM)}" placeholder="Pts"
+                            <input type="number" inputmode="decimal" step="0.5" min="0" max="${maxPts}" value="${escapeHTML(ptsAM)}" placeholder="Pts"${attrSoloLectura}
                                 id="am_pts_${act.id}" data-tipo="punteo-am" oninput="alCambiarConfigAM('${act.id}')" onchange="alCambiarConfigAM('${act.id}')"
-                                class="no-spinner screen-only-input w-full px-0.5 py-1 text-[11px] font-bold text-center text-slate-900 bg-transparent outline-none focus:bg-yellow-100">
+                                class="no-spinner screen-only-input w-full px-0.5 py-1 text-[11px] font-bold text-center text-slate-900 bg-transparent outline-none focus:bg-yellow-100${claseSoloLectura}">
                             <span class="print-only-val text-center font-bold">${ptsAM !== '' ? escapeHTML(`${ptsAM} pts`) : ''}</span>
                         </td>
                     </tr>`;
@@ -852,6 +884,8 @@
         }
 
         async function guardarNotasEnBD() {
+            if (esSoloLectura()) return;
+
             const asignacionId = document.getElementById('selectAsignacion').value;
             const bloqueVal = parseInt(document.getElementById('selectBloque').value, 10);
             const estado = document.getElementById('estadoCarga');
